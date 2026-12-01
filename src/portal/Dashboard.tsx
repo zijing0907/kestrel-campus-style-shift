@@ -8,6 +8,8 @@ import { api } from "./api";
 import { DEFAULT_FAVOURITES, DEFAULT_MENU } from "./mock";
 import { Icon } from "./Icon";
 import type { Course, Shortcut } from "./types";
+import { ITEMS, unreadCount, type Item, type Kind } from "./coursework";
+import { CourseworkPanel } from "./CourseworkPanel";
 
 type Res<T> = { status: "loading" } | { status: "error" } | { status: "ready"; data: T };
 
@@ -220,24 +222,27 @@ function MenuColumn({ catalogue }: { catalogue: ReturnType<typeof useResource<Sh
 
 function Glance() {
   const inbox = useResource((a) => api.inbox(a));
+  const [items, setItems] = useStored<Item[]>("kestrel-coursework", ITEMS);
+  const [panel, setPanel] = useState<Kind | null>(null);
+  const empty = inbox.state.status === "ready" && inbox.state.data.inbox + inbox.state.data.announcements + inbox.state.data.discussions === 0;
+  const shown = empty ? [] : items;
   return (
     <section>
-      <Heading>Coursework at a glance</Heading>
+      <Heading action={<button className="text-xs text-muted-foreground underline" onClick={() => setItems(() => ITEMS)}>Reset</button>}>Coursework at a glance</Heading>
       <StateBlock state={inbox.state} retry={inbox.retry}>
-        {inbox.state.status === "ready" && (
-          <div className="grid grid-cols-3 pt-4 text-center text-[10px]">
-            {(["inbox", "announcements", "discussions"] as const).map((k) => (
-              <a key={k} href={`https://example.com/kestrel/${k}`} className="flex flex-col items-center gap-1 capitalize">
-                <span className="relative text-brand">
-                  <Icon name={k} size={22} />
-                  {inbox.state.status === "ready" && inbox.state.data[k] > 0 && <span className="absolute -right-2.5 -top-2 grid size-4 place-items-center rounded-full bg-navy text-[9px] text-navy-foreground">{inbox.state.data[k]}</span>}
-                </span>
-                {k}
-              </a>
-            ))}
-          </div>
-        )}
+        <div className="grid grid-cols-3 pt-4 text-center text-[10px]">
+          {(["inbox", "announcements", "discussions"] as const).map((k) => (
+            <button key={k} onClick={() => setPanel(k)} className="flex flex-col items-center gap-1 capitalize hover:text-brand">
+              <span className="relative text-brand">
+                <Icon name={k} size={22} />
+                {unreadCount(shown, k) > 0 && <span className="absolute -right-2.5 -top-2 grid size-4 place-items-center rounded-full bg-navy text-[9px] text-navy-foreground">{unreadCount(shown, k)}</span>}
+              </span>
+              {k}
+            </button>
+          ))}
+        </div>
       </StateBlock>
+      {panel && <CourseworkPanel items={shown} setItems={(f) => setItems((all) => f(all))} kind={panel} setKind={setPanel} onClose={() => setPanel(null)} />}
     </section>
   );
 }
