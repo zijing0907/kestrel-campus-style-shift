@@ -74,6 +74,7 @@ export type Day = {
 };
 
 export type Course = {
+  credits: number;
   id: string;
   code: string;
   title: string;

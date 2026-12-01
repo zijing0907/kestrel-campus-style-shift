@@ -65,11 +65,11 @@ export const DEFAULT_MENU = ['coursework', 'library', 'study-rooms', 'events', '
 export const INBOX: InboxSummary = { inbox: 2, announcements: 1, discussions: 4 };
 
 export const COURSES: Course[] = [
-  { id: 'cs2104', code: 'CS2104', title: 'Data Structures and Algorithms', group: 'Lecture group 2', grade: 'A−', percent: 86, href: app('coursework/cs2104') },
-  { id: 'cs2120', code: 'CS2120', title: 'Database Systems', group: 'Lab group 4', grade: 'B+', percent: 78, href: app('coursework/cs2120') },
-  { id: 'ma2001', code: 'MA2001', title: 'Linear Algebra', group: 'Tutorial group 1', grade: 'B', percent: 74, href: app('coursework/ma2001') },
-  { id: 'en1003', code: 'EN1003', title: 'Technical Writing', group: 'Seminar group 3', grade: 'A', percent: 91, href: app('coursework/en1003') },
-  { id: 'cs2200', code: 'CS2200', title: 'Computer Organisation', group: 'Lecture group 1', grade: null, percent: null, href: app('coursework/cs2200') },
+  { id: 'cs2104', credits: 3, code: 'UECS2033', title: 'Software Project Management', group: 'Lecture group 2', grade: 'A−', percent: 86, href: app('coursework/cs2104') },
+  { id: 'cs2120', credits: 4, code: 'UECS2194', title: 'Web Application Development', group: 'Lab group 4', grade: 'B+', percent: 78, href: app('coursework/cs2120') },
+  { id: 'ma2001', credits: 4, code: 'UECS2344', title: 'Software Design', group: 'Tutorial group 1', grade: 'B', percent: 74, href: app('coursework/ma2001') },
+  { id: 'en1003', credits: 4, code: 'UECS2354', title: 'Software Testing', group: 'Seminar group 3', grade: 'A', percent: 91, href: app('coursework/en1003') },
+  { id: 'cs2200', credits: 3, code: 'UECS2403', title: 'Operating Systems', group: 'Lecture group 1', grade: null, percent: null, href: app('coursework/cs2200') },
 ];
 
 export const DEFAULT_FAVOURITES = ['cs2104', 'cs2120', 'ma2001'];
@@ -78,24 +78,24 @@ type Template = Omit<DayEvent, 'id'>;
 
 // Monday, Wednesday, Friday
 const MWF: Template[] = [
-  { start: '09:00', end: '10:30', title: 'Data Structures lecture', course: 'CS2104', place: 'Hall B2', kind: 'class' },
+  { start: '09:00', end: '10:30', title: 'Software Project Management lecture', course: 'UECS2033', place: 'Hall B2', kind: 'class' },
   { start: '11:00', end: '11:30', title: 'Project stand-up', place: 'Online', kind: 'meeting', joinUrl: app('meet/team-4') },
-  { start: '13:00', end: '15:00', title: 'Database Systems lab', course: 'CS2120', place: 'Lab 4.03', kind: 'class' },
+  { start: '13:00', end: '15:00', title: 'Web Application Development lab', course: 'UECS2194', place: 'Lab 4.03', kind: 'class' },
   { start: '16:00', end: '17:00', title: 'Study room booking', place: 'Library, room 2.14', kind: 'booking' },
 ];
 
 // Tuesday, Thursday
 const TT: Template[] = [
-  { start: '10:00', end: '12:00', title: 'Linear Algebra tutorial', course: 'MA2001', place: 'Block A, room 1.07', kind: 'class' },
-  { start: '14:00', end: '15:30', title: 'Technical Writing seminar', course: 'EN1003', place: 'Block D, room 2.20', kind: 'class' },
+  { start: '10:00', end: '12:00', title: 'Software Design tutorial', course: 'UECS2344', place: 'Block A, room 1.07', kind: 'class' },
+  { start: '14:00', end: '15:30', title: 'Software Testing seminar', course: 'UECS2354', place: 'Block D, room 2.20', kind: 'class' },
   { start: '15:30', end: '16:00', title: 'Advisor drop-in', place: 'Block C, room 3.12', kind: 'meeting' },
   { start: '17:30', end: '19:00', title: 'Robotics club', place: 'Maker space', kind: 'meeting' },
 ];
 
 const DEADLINES: Record<number, Omit<Deadline, 'id'>[]> = {
-  3: [{ title: 'Assignment 3', course: 'CS2120', due: '23:59' }],
-  5: [{ title: 'Problem set 7', course: 'MA2001', due: '17:00' }],
-  4: [{ title: 'Draft report', course: 'EN1003', due: '12:00' }],
+  3: [{ title: 'Assignment 3', course: 'UECS2194', due: '23:59' }],
+  5: [{ title: 'Design patterns exercise', course: 'UECS2344', due: '17:00' }],
+  4: [{ title: 'Test plan draft', course: 'UECS2354', due: '12:00' }],
 };
 
 export function scheduleFor(date: Date): Day {

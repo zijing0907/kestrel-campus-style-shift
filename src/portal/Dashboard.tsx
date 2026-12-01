@@ -228,7 +228,7 @@ function MenuColumn({ catalogue }: { catalogue: ReturnType<typeof useResource<Sh
 
 function Glance() {
   const inbox = useResource((a) => api.inbox(a));
-  const [items, setItems] = useStored<Item[]>("kestrel-coursework", ITEMS);
+  const [items, setItems] = useStored<Item[]>("kestrel-coursework-uecs", ITEMS);
   const [panel, setPanel] = useState<Kind | null>(null);
   const empty = inbox.state.status === "ready" && inbox.state.data.inbox + inbox.state.data.announcements + inbox.state.data.discussions === 0;
   const shown = empty ? [] : items;

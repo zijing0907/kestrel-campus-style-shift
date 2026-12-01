@@ -19,10 +19,11 @@ type Tab = (typeof TABS)[number];
 const KIND_ICON = { Slides: FileText, Recording: PlayCircle, Reading: BookOpen };
 
 export function CourseworkPage({ courseId, tab, onSelect }: { courseId: string; tab: Tab; onSelect: (course: string, tab: Tab) => void }) {
-  const course = COURSES.find((c) => c.id === courseId) ?? COURSES[0]!;
-  const [work, setWork] = useStored<Assignment[]>("kestrel-assignments", ASSIGNMENTS);
-  const [items, setItems] = useStored<Item[]>("kestrel-coursework", ITEMS);
+  const course = COURSES.find((c) => c.id === courseId) ?? COURSES[0];
+  const [work, setWork] = useStored<Assignment[]>("kestrel-assignments-uecs", ASSIGNMENTS);
+  const [items, setItems] = useStored<Item[]>("kestrel-coursework-uecs", ITEMS);
   const [panel, setPanel] = useState<Kind | null>(null);
+  if (!course) return null;
   const mine = work.filter((a) => a.course === course.id);
   const avg = courseAverage(work, course.id);
 
@@ -45,7 +46,7 @@ export function CourseworkPage({ courseId, tab, onSelect }: { courseId: string; 
 
       <div className="bg-navy text-navy-foreground">
         <div className="mx-auto max-w-7xl px-5 py-6 lg:px-10">
-          <p className="text-xs opacity-80">{course.code} · {course.group}</p>
+          <p className="text-xs opacity-80">{course.code} · {course.group} · {course.credits.toFixed(1)} credits</p>
           <h1 className="font-display text-3xl uppercase tracking-tight">{course.title}</h1>
         </div>
       </div>
