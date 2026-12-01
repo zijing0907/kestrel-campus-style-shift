@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Portal
+- Dashboard lives in src/portal/ (Dashboard.tsx, mock api/data) rendered by src/routes/index.tsx; why: single-page simulated portal ported from the Kestrel source.
+- Browser-only reads (localStorage, location, ?sim/?now/?day) happen in useEffect; why: SSR-safe hydration.
