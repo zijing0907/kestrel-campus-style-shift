@@ -3,6 +3,7 @@ import {
   ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleUserRound, Grid3x3, Home, Inbox,
   MessageCircle, MessageSquare, Pencil, Search, Star, Eye, EyeOff, Video, X, Plus, Settings, CalendarPlus,
 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import banner from "@/assets/campus_banner.jpg.asset.json";
 import { api } from "./api";
 import { DEFAULT_FAVOURITES, DEFAULT_MENU } from "./mock";
@@ -150,22 +151,27 @@ function ProfileColumn() {
   );
 }
 
+function AppLink({ s, className, children }: { s: Shortcut; className: string; children: ReactNode }) {
+  if (s.id === "coursework") return <Link to="/coursework" className={className}>{children}</Link>;
+  return <a href={s.href} className={className}>{children}</a>;
+}
+
 function OutlineApp({ s }: { s: Shortcut }) {
   return (
-    <a href={s.href} className="flex w-16 flex-col items-center gap-1 text-center text-[11px] leading-tight hover:text-brand">
+    <AppLink s={s} className="flex w-16 flex-col items-center gap-1 text-center text-[11px] leading-tight hover:text-brand">
       <span className="text-navy"><Icon name={s.icon} size={30} /></span>{s.label}
-    </a>
+    </AppLink>
   );
 }
 
 function Tile({ s }: { s: Shortcut }) {
   return (
-    <a href={s.href} className="group flex flex-col items-center gap-1.5 text-center text-[11px] leading-tight">
+    <AppLink s={s} className="group flex flex-col items-center gap-1.5 text-center text-[11px] leading-tight">
       <span className={`grid size-12 place-items-center rounded-lg text-navy-foreground shadow-sm transition-transform group-hover:-translate-y-0.5 ${s.id === "emergency" ? "bg-brand" : "bg-navy"}`}>
         <Icon name={s.icon} size={26} />
       </span>
       {s.label}
-    </a>
+    </AppLink>
   );
 }
 
@@ -318,7 +324,7 @@ function Courses() {
               <span className="grid size-12 place-items-center rounded bg-navy font-display text-sm text-navy-foreground">{c.code.slice(-4)}</span>
               <div className="min-w-0">
                 <p className="flex items-center gap-1 text-xs font-semibold text-navy">
-                  <a className="truncate hover:underline" href={c.href}>{c.code} {c.title}</a>
+                  <Link className="truncate hover:underline" to="/coursework" search={{ course: c.id }}>{c.code} {c.title}</Link>
                   <button aria-label={favs.includes(c.id) ? `Unfavorite ${c.code}` : `Favorite ${c.code}`} onClick={() => setFavs(favs.includes(c.id) ? favs.filter((f) => f !== c.id) : [...favs, c.id])}>
                     <Star className={`size-3.5 ${favs.includes(c.id) ? "fill-navy" : ""}`} />
                   </button>
@@ -345,7 +351,7 @@ function SearchDialog({ open, onClose, catalogue }: { open: boolean; onClose: ()
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search apps and resources" className="w-full border-b border-border bg-transparent px-4 py-3 text-sm outline-hidden" />
         <ul className="max-h-80 overflow-auto p-2">
           {hits.map((s) => (
-            <li key={s.id}><a href={s.href} className="flex items-center gap-3 rounded px-2 py-2 hover:bg-muted"><span className="text-navy"><Icon name={s.icon} /></span><span className="text-sm">{s.label}<span className="block text-xs text-muted-foreground">{s.detail}</span></span></a></li>
+            <li key={s.id}><AppLink s={s} className="flex items-center gap-3 rounded px-2 py-2 hover:bg-muted"><span className="text-navy"><Icon name={s.icon} /></span><span className="text-sm">{s.label}<span className="block text-xs text-muted-foreground">{s.detail}</span></span></AppLink></li>
           ))}
           {hits.length === 0 && <li className="px-2 py-3 text-sm text-muted-foreground">No matches.</li>}
         </ul>
