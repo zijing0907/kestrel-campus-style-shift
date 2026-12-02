@@ -4,7 +4,7 @@ import { ArrowLeft, CheckCircle2, FileText, PlayCircle, BookOpen, Upload, Lock }
 import { COURSES } from "./mock";
 import {
   ACCEPTED_FILES, ASSIGNMENTS, LECTURES, MAX_FILE_MB, canSubmit, courseAverage, fileProblem, formatSize, formatWhen,
-  isPastDue, simulatedNow, submit, timeLeft, type Assignment,
+  isPastDue, simulatedNow, submit, timeLeft, whatIfGrade, type Assignment, type WhatIf,
 } from "./assignments";
 import { clearFiles, loadFile, saveFile } from "./submissionFiles";
 import { ITEMS, unreadCount, type Item, type Kind } from "./coursework";
@@ -42,6 +42,7 @@ export function CourseworkPage({ courseId, tab, now: pinnedNow, onSelect }: {
   const [work, setWork] = useStored<Assignment[]>("kestrel-assignments-uecs-v2", ASSIGNMENTS);
   const [items, setItems] = useStored<Item[]>("kestrel-coursework-uecs", ITEMS);
   const [panel, setPanel] = useState<Kind | null>(null);
+  const [whatIf, setWhatIf] = useState<WhatIf>({});
   const clock = useClock(pinnedNow);
   const [storedFiles, setStoredFiles] = useState<Map<string, Blob>>(new Map());
   useEffect(() => {
@@ -83,6 +84,8 @@ export function CourseworkPage({ courseId, tab, now: pinnedNow, onSelect }: {
   }
   const mine = work.filter((a) => a.course === course.id);
   const avg = courseAverage(work, course.id);
+  const projected = whatIfGrade(work, course.id, whatIf);
+  const tried = mine.some((a) => a.status !== "graded" && whatIf[a.id] !== undefined);
 
   return (
     <div className="min-h-screen bg-background">
@@ -164,13 +167,28 @@ export function CourseworkPage({ courseId, tab, now: pinnedNow, onSelect }: {
                 <p className="font-display text-4xl text-navy">{avg === null ? "—" : `${avg}%`}</p>
               </div>
               <table className="w-full text-sm">
-                <thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th className="py-2">Item</th><th>Weight</th><th className="text-right">Mark</th></tr></thead>
+                <thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th className="py-2">Item</th><th>Weight</th><th className="text-right">Mark</th><th className="text-right">What if</th></tr></thead>
                 <tbody>
                   {mine.map((a) => (
-                    <tr key={a.id} className="border-b border-border"><td className="py-2">{a.title}</td><td>{a.weight}%</td><td className="text-right">{a.status === "graded" ? `${a.mark}%` : a.status === "submitted" ? "Awaiting mark" : "Not submitted"}</td></tr>
+                    <tr key={a.id} className="border-b border-border"><td className="py-2">{a.title}</td><td>{a.weight}%</td><td className="text-right">{a.status === "graded" ? `${a.mark}%` : a.status === "submitted" ? "Awaiting mark" : "Not submitted"}</td>
+                      <td className="py-1 text-right">{a.status === "graded" ? <span className="text-xs text-muted-foreground">Final</span> : (
+                        <input type="number" min={0} max={100} inputMode="numeric" aria-label={`What-if mark for ${a.title}`} placeholder="%" value={whatIf[a.id] ?? ""}
+                          onChange={(e) => { const v = e.target.value; setWhatIf((w) => ({ ...w, [a.id]: v === "" ? undefined : Math.min(100, Math.max(0, Number(v))) })); }}
+                          className="w-16 rounded border border-input px-2 py-1 text-right text-sm outline-hidden focus:border-navy" />
+                      )}</td></tr>
                   ))}
                 </tbody>
               </table>
+              <div className="rounded border border-brand/40 bg-muted p-4" aria-live="polite">
+                <p className="text-xs font-semibold uppercase text-brand">What-if calculator</p>
+                {tried ? (
+                  <>
+                    <p className="mt-1 text-sm">With these marks your average would be <strong>{projected.average}%</strong> across {projected.counted}% of the course.</p>
+                    <p className="text-sm">Final course grade if nothing else is marked: <strong>{projected.final}%</strong>{projected.counted < projected.total ? ` (${projected.total - projected.counted}% of the course still has no mark and counts as 0)` : ""}.</p>
+                  </>
+                ) : <p className="mt-1 text-sm text-muted-foreground">Type a mark for any ungraded item to see the grade you would finish with. Nothing is saved.</p>}
+                {tried && <button onClick={() => setWhatIf({})} className="mt-2 text-xs text-navy underline">Clear what-if marks</button>}
+              </div>
             </div>
           )}
 

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ArrowLeft, X } from "lucide-react";
 import { Icon } from "./Icon";
-import { addReply, markRead, unreadCount, type Item, type Kind } from "./coursework";
+import { addReply, markRead, startThread, threadProblem, unreadCount, type Item, type Kind } from "./coursework";
+import { COURSES } from "./mock";
 
 const KINDS: Kind[] = ["inbox", "announcements", "discussions"];
 
@@ -10,6 +11,17 @@ export function CourseworkPanel({ items, setItems, kind, setKind, onClose }: {
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [composing, setComposing] = useState(false);
+  const [thread, setThread] = useState({ course: "", subject: "", body: "" });
+  const [threadError, setThreadError] = useState<string | null>(null);
+  const post = () => {
+    const problem = threadProblem(thread);
+    setThreadError(problem);
+    if (problem) return;
+    const id = `t-${Date.now()}`;
+    setItems((all) => startThread(all, thread, "You", "Just now", id));
+    setThread({ course: "", subject: "", body: "" }); setComposing(false); setOpenId(id);
+  };
   const open = items.find((i) => i.id === openId) ?? null;
   const list = items.filter((i) => i.kind === kind);
   const show = (id: string) => { setOpenId(id); setItems((all) => markRead(all, id)); setDraft(""); };
@@ -38,6 +50,23 @@ export function CourseworkPanel({ items, setItems, kind, setKind, onClose }: {
           </div>
         )}
         <div className="flex-1 overflow-auto">
+          {!open && kind === "discussions" && (composing ? (
+            <form aria-label="New discussion" className="space-y-2 border-b border-border p-4" onSubmit={(e) => { e.preventDefault(); post(); }}>
+              <select aria-label="Course" value={thread.course} onChange={(e) => setThread({ ...thread, course: e.target.value })} className="w-full rounded border border-input bg-background px-3 py-2 text-sm">
+                <option value="">Choose a course</option>
+                {COURSES.map((c) => <option key={c.id} value={c.code}>{c.code} {c.title}</option>)}
+              </select>
+              <input aria-label="Subject" placeholder="Subject" value={thread.subject} onChange={(e) => setThread({ ...thread, subject: e.target.value })} className="w-full rounded border border-input px-3 py-2 text-sm outline-hidden focus:border-navy" />
+              <textarea aria-label="Your question" placeholder="Your question" rows={3} value={thread.body} onChange={(e) => setThread({ ...thread, body: e.target.value })} className="w-full rounded border border-input px-3 py-2 text-sm outline-hidden focus:border-navy" />
+              {threadError && <p role="alert" className="text-xs text-destructive">{threadError}</p>}
+              <div className="flex gap-2">
+                <button type="submit" className="rounded bg-navy px-4 py-1.5 text-sm text-navy-foreground">Post discussion</button>
+                <button type="button" onClick={() => { setComposing(false); setThreadError(null); }} className="text-sm text-navy underline">Cancel</button>
+              </div>
+            </form>
+          ) : (
+            <div className="border-b border-border p-3"><button onClick={() => setComposing(true)} className="w-full rounded bg-brand py-2 text-sm text-brand-foreground">Start a discussion</button></div>
+          ))}
           {!open ? (
             <ul className="divide-y divide-border">
               {list.map((i) => (

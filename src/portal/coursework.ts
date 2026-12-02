@@ -26,3 +26,19 @@ export function addReply(items: Item[], id: string, author: string, body: string
   if (!text) return items;
   return items.map((i) => (i.id === id ? { ...i, replies: [...i.replies, { id: `${id}-${i.replies.length + 1}-${when}`, author, body: text, when }] } : i));
 }
+
+export type NewThread = { course: string; subject: string; body: string };
+
+/** Why a new discussion can't be posted yet, or null when it's ready. */
+export function threadProblem(t: NewThread): string | null {
+  if (!t.course) return "Choose a course.";
+  if (!t.subject.trim()) return "Add a subject.";
+  if (!t.body.trim()) return "Write your question.";
+  return null;
+}
+
+/** Starts a discussion thread at the top of the list; invalid drafts change nothing. */
+export function startThread(items: Item[], t: NewThread, author: string, when: string, id: string): Item[] {
+  if (threadProblem(t)) return items;
+  return [{ id, kind: "discussions", course: t.course, author, subject: t.subject.trim(), body: t.body.trim(), when, unread: false, replies: [] }, ...items];
+}
