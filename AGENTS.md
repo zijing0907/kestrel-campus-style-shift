@@ -36,3 +36,5 @@ use the editor.
 
 - Course IDs are stable simulation identifiers; edit display codes and titles in the catalogue without changing IDs so saved favourites and course links stay connected.
 - Version simulated assignment/message storage keys when replacing the course catalogue so old course content does not override the new samples.
+
+- Browser-simulated assignment file bytes use IndexedDB; only submission metadata goes in localStorage, and download bytes are loaded before the click to retain browser download activation.

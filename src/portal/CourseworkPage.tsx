@@ -1,10 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, CheckCircle2, FileText, PlayCircle, BookOpen, Upload } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileText, PlayCircle, BookOpen, Upload, Lock } from "lucide-react";
 import { COURSES } from "./mock";
-import { ASSIGNMENTS, LECTURES, courseAverage, submit, type Assignment } from "./assignments";
+import {
+  ACCEPTED_FILES, ASSIGNMENTS, LECTURES, MAX_FILE_MB, canSubmit, courseAverage, fileProblem, formatSize, formatWhen,
+  isPastDue, simulatedNow, submit, timeLeft, type Assignment,
+} from "./assignments";
+import { clearFiles, loadFile, saveFile } from "./submissionFiles";
 import { ITEMS, unreadCount, type Item, type Kind } from "./coursework";
 import { CourseworkPanel } from "./CourseworkPanel";
+import { Button } from "@/components/ui/button";
 
 function useStored<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(initial);
@@ -14,16 +19,68 @@ function useStored<T>(key: string, initial: T) {
   return [value, setValue] as const;
 }
 
+/** The time deadlines are judged against: real time, or the pinned ?now= value. Starts in the browser only. */
+function useClock(fixed: string | undefined) {
+  const [now, setNow] = useState<Date | null>(null);
+  const read = useCallback(() => simulatedNow(fixed, new Date()), [fixed]);
+  useEffect(() => {
+    setNow(read());
+    const t = setInterval(() => setNow(read()), 15000);
+    return () => clearInterval(t);
+  }, [read]);
+  return { now, read };
+}
+
 const TABS = ["Modules", "Assignments", "Grades"] as const;
 type Tab = (typeof TABS)[number];
 const KIND_ICON = { Slides: FileText, Recording: PlayCircle, Reading: BookOpen };
 
-export function CourseworkPage({ courseId, tab, onSelect }: { courseId: string; tab: Tab; onSelect: (course: string, tab: Tab) => void }) {
+export function CourseworkPage({ courseId, tab, now: pinnedNow, onSelect }: {
+  courseId: string; tab: Tab; now?: string | undefined; onSelect: (course: string, tab: Tab) => void;
+}) {
   const course = COURSES.find((c) => c.id === courseId) ?? COURSES[0];
-  const [work, setWork] = useStored<Assignment[]>("kestrel-assignments-uecs", ASSIGNMENTS);
+  const [work, setWork] = useStored<Assignment[]>("kestrel-assignments-uecs-v2", ASSIGNMENTS);
   const [items, setItems] = useStored<Item[]>("kestrel-coursework-uecs", ITEMS);
   const [panel, setPanel] = useState<Kind | null>(null);
+  const clock = useClock(pinnedNow);
+  const [storedFiles, setStoredFiles] = useState<Map<string, Blob>>(new Map());
+  useEffect(() => {
+    let active = true;
+    void Promise.all(work.filter((a) => a.submission).map(async (a) => {
+      const blob = await loadFile(a.id).catch(() => undefined);
+      return [a.id, blob] as const;
+    })).then((files) => {
+      if (active) setStoredFiles(new Map(files.filter((entry): entry is readonly [string, Blob] => entry[1] !== undefined)));
+    });
+    return () => { active = false; };
+  }, [work]);
   if (!course) return null;
+
+  // The deadline is checked again here, at the moment of submitting, not only when the button was drawn.
+  async function handIn(a: Assignment, file: File): Promise<string | null> {
+    const at = clock.read();
+    if (!canSubmit(a, at)) return "The deadline has passed, so this assignment no longer accepts submissions.";
+    const problem = fileProblem(file);
+    if (problem) return problem;
+    try { await saveFile(a.id, file); } catch { return "Your browser couldn't store the file. Free up some space and try again."; }
+    setStoredFiles((files) => new Map(files).set(a.id, file));
+    setWork((w) => submit(w, a.id, { fileName: file.name, size: file.size, submittedAt: at.toISOString() }));
+    return null;
+  }
+
+  async function download(a: Assignment): Promise<string | null> {
+    const blob = storedFiles.get(a.id);
+    if (!blob || !a.submission) return "This file is no longer stored in this browser.";
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = a.submission.fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    return null;
+  }
   const mine = work.filter((a) => a.course === course.id);
   const avg = courseAverage(work, course.id);
 
@@ -52,7 +109,7 @@ export function CourseworkPage({ courseId, tab, onSelect }: { courseId: string; 
       </div>
 
       <main className="mx-auto grid max-w-7xl gap-8 px-5 py-8 lg:grid-cols-[240px_minmax(0,1fr)] lg:px-10">
-        <nav aria-label="Courses">
+        <nav aria-label="Courses" className="min-w-0">
           <h2 className="border-b border-border pb-1.5 font-display text-xl uppercase text-brand">My Courses</h2>
           <ul className="mt-2 flex gap-2 overflow-x-auto lg:block lg:space-y-1">
             {COURSES.map((c) => (
@@ -66,7 +123,7 @@ export function CourseworkPage({ courseId, tab, onSelect }: { courseId: string; 
           </ul>
         </nav>
 
-        <section>
+        <section className="min-w-0">
           <div role="tablist" className="flex gap-6 border-b border-border">
             {TABS.map((t) => (
               <button key={t} role="tab" aria-selected={t === tab} onClick={() => onSelect(course.id, t)}
@@ -90,20 +147,14 @@ export function CourseworkPage({ courseId, tab, onSelect }: { courseId: string; 
           )}
 
           {tab === "Assignments" && (
-            <ul className="mt-4 space-y-2">
-              {mine.map((a) => (
-                <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded border border-border p-3">
-                  <span className="min-w-0"><span className="block truncate text-sm font-medium">{a.title}</span><span className="block text-xs text-muted-foreground">Due {a.due} · {a.weight}% of grade</span></span>
-                  {a.status === "open" ? (
-                    <button onClick={() => setWork((w) => submit(w, a.id))} className="inline-flex items-center gap-1 rounded bg-brand px-3 py-1.5 text-xs text-brand-foreground"><Upload className="size-3.5" />Submit</button>
-                  ) : a.status === "submitted" ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-navy"><CheckCircle2 className="size-4" />Submitted</span>
-                  ) : (
-                    <span className="text-xs font-semibold text-navy">Graded: {a.mark}%</span>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <>
+              <p className="mt-4 text-xs text-muted-foreground">PDF, Word, PowerPoint, ZIP or TXT · Maximum {MAX_FILE_MB} MB · Saved on this device</p>
+              <ul className="mt-3 space-y-2">
+                {mine.map((a) => (
+                  <AssignmentRow key={a.id} a={a} now={clock.now} onHandIn={(file) => handIn(a, file)} onDownload={() => download(a)} />
+                ))}
+              </ul>
+            </>
           )}
 
           {tab === "Grades" && (
@@ -123,10 +174,88 @@ export function CourseworkPage({ courseId, tab, onSelect }: { courseId: string; 
             </div>
           )}
 
-          <button onClick={() => { setWork(ASSIGNMENTS); setItems(ITEMS); }} className="mt-6 text-xs text-muted-foreground underline">Reset simulation</button>
+          <button onClick={() => { setWork(ASSIGNMENTS); setItems(ITEMS); clearFiles().catch(() => {}); }} className="mt-6 text-xs text-muted-foreground underline">Reset simulation</button>
+          {pinnedNow && clock.now && <p className="mt-1 text-xs text-muted-foreground">Clock pinned to {formatWhen(clock.now)} by ?now= in the address.</p>}
         </section>
       </main>
       {panel && <CourseworkPanel items={items} setItems={(f) => setItems((all) => f(all))} kind={panel} setKind={setPanel} onClose={() => setPanel(null)} />}
     </div>
+  );
+}
+
+function AssignmentRow({ a, now, onHandIn, onDownload }: {
+  a: Assignment; now: Date | null; onHandIn: (file: File) => Promise<string | null>; onDownload: () => Promise<string | null>;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [staged, setStaged] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Until the clock starts in the browser, neither state is shown.
+  const open = now !== null && canSubmit(a, now);
+  const closed = now !== null && isPastDue(a, now);
+
+  const pick = (file: File | undefined) => {
+    if (!file) return;
+    const problem = fileProblem(file);
+    setError(problem);
+    setStaged(problem ? null : file);
+  };
+  const send = async () => {
+    if (!staged) return;
+    setBusy(true);
+    const problem = await onHandIn(staged);
+    setBusy(false);
+    setError(problem);
+    if (!problem) setStaged(null);
+  };
+  const choose = () => input.current?.click();
+
+  return (
+    <li className="rounded border border-border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="min-w-0 flex-1 basis-48">
+          <span className="block break-words text-sm font-medium">{a.title}</span>
+          <span className="block text-xs text-muted-foreground">
+            Due {formatWhen(new Date(a.due))} · {a.weight}% of grade
+            {a.status !== "graded" && now && (closed ? " · Closed" : ` · ${timeLeft(a, now)}`)}
+          </span>
+        </span>
+        <span className="flex items-center gap-3">
+          {a.status === "graded" ? (
+            <span className="text-xs font-semibold text-navy">Graded: {a.mark}%</span>
+          ) : a.status === "submitted" ? (
+            <>
+              <span className="inline-flex items-center gap-1 text-xs text-navy"><CheckCircle2 className="size-4" />Submitted</span>
+              {open && !staged && <Button variant="ghost" size="sm" onClick={choose} aria-label={`Replace file for ${a.title}`} className="text-xs text-brand underline">Replace file</Button>}
+            </>
+          ) : open ? (
+            !staged && <Button variant="ghost" size="sm" onClick={choose} aria-label={`Upload file for ${a.title}`} className="inline-flex items-center gap-1 rounded bg-brand px-3 py-1.5 text-xs text-brand-foreground"><Upload className="size-3.5" />Upload</Button>
+          ) : closed ? (
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Lock className="size-3.5" />Not submitted</span>
+          ) : null}
+        </span>
+      </div>
+
+      {a.submission && (
+        <p aria-live="polite" className="mt-2 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+          <FileText className="size-3.5" />
+          <span className="break-all text-foreground">{a.submission.fileName}</span>
+          <span>· {formatSize(a.submission.size)} · submitted {formatWhen(new Date(a.submission.submittedAt))}</span>
+          <Button variant="ghost" size="sm" onClick={() => void onDownload().then(setError)} className="ml-1 text-brand underline">Download</Button>
+        </p>
+      )}
+
+      {open && staged && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded bg-muted px-3 py-2 text-xs">
+          <FileText className="size-3.5 text-navy" />
+          <span className="min-w-0 flex-1 truncate">{staged.name} · {formatSize(staged.size)}</span>
+          <Button variant="ghost" size="sm" onClick={() => void send()} disabled={busy} className="rounded bg-brand px-3 py-1.5 text-brand-foreground disabled:opacity-50">{busy ? "Submitting…" : "Submit"}</Button>
+          <Button variant="ghost" size="sm" onClick={() => { setStaged(null); setError(null); }} disabled={busy} className="text-navy underline disabled:opacity-50">Cancel</Button>
+        </div>
+      )}
+
+      {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
+      <input ref={input} type="file" hidden accept={ACCEPTED_FILES.join(",")} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+    </li>
   );
 }

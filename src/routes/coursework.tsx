@@ -5,9 +5,11 @@ const TABS = ["Modules", "Assignments", "Grades"] as const;
 type Tab = (typeof TABS)[number];
 
 export const Route = createFileRoute("/coursework")({
-  validateSearch: (search: Record<string, unknown>): { course?: string; tab?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { course?: string; tab?: string; now?: string } => ({
     ...(typeof search["course"] === "string" ? { course: search["course"] } : {}),
     ...(typeof search["tab"] === "string" ? { tab: search["tab"] } : {}),
+    // Optional pinned clock for trying deadlines, e.g. ?now=2026-12-11T09:00
+    ...(typeof search["now"] === "string" ? { now: search["now"] } : {}),
   }),
   head: () => ({
     meta: [
@@ -23,14 +25,15 @@ export const Route = createFileRoute("/coursework")({
 });
 
 function CourseworkRoute() {
-  const { course, tab } = Route.useSearch();
+  const { course, tab, now } = Route.useSearch();
   const navigate = Route.useNavigate();
   const t: Tab = TABS.find((x) => x === tab) ?? "Modules";
   return (
     <CourseworkPage
       courseId={course ?? "cs2104"}
       tab={t}
-      onSelect={(c, nt) => navigate({ to: ".", search: { course: c, tab: nt } })}
+      now={now}
+      onSelect={(c, nt) => navigate({ to: ".", search: (prev) => ({ ...prev, course: c, tab: nt }) })}
     />
   );
 }
