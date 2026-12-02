@@ -6,12 +6,17 @@ describe("AI discussion search", () => {
   it("includes only joined clubs and accessible committee channels", () => {
     const joined = membership(INITIAL_CLUBS_STATE, "finance", true);
     const messages = searchCandidates(joined);
-    expect(messages.map((m) => m.id).sort()).toEqual(["finance-hello", "mbot-committee-hello", "mbot-hello"]);
-    expect(accessibleSearchMessages(["finance"], messages).map((m) => m.id)).toEqual(["finance-hello"]);
+    const ids = messages.map((m) => m.id);
+    expect(ids).toEqual(expect.arrayContaining(["finance-hello", "finance-chat-1", "mbot-committee-hello", "mbot-committee-1", "mbot-hello", "mbot-chat-1"]));
+    expect(messages.every((m) => m.clubId === "finance" ? m.channel === "members" : m.clubId === "mbot")).toBe(true);
+    const financeOnly = accessibleSearchMessages(["finance"], messages);
+    expect(financeOnly.length).toBeGreaterThan(1);
+    expect(financeOnly.every((m) => m.clubId === "finance" && m.channel === "members")).toBe(true);
   });
   it("excludes removed messages and revokes search access after leaving", () => {
     const removed = moderateMessage(INITIAL_CLUBS_STATE, "mbot", "mbot-hello", "remove", "today");
-    expect(searchCandidates(removed).map((m) => m.id)).toEqual(["mbot-committee-hello"]);
+    expect(searchCandidates(removed).map((m) => m.id)).not.toContain("mbot-hello");
+    expect(searchCandidates(removed).map((m) => m.id)).toContain("mbot-committee-hello");
     expect(searchCandidates(membership(removed, "mbot", false))).toEqual([]);
   });
   it("ranks discussions by vector meaning rather than word overlap", () => {

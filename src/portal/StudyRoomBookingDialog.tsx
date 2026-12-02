@@ -11,7 +11,9 @@ import { STUDENT } from "./mock";
 import { campusNow } from "./timetable";
 import {
   ADVANCE_BOOKING_DAYS,
+  ALL_TIME_SLOTS,
   DEFAULT_STUDENT_EMAIL,
+  slotHasStarted,
   slotsForDuration,
   formatDateKey,
   isSlotBooked,
@@ -43,14 +45,20 @@ function addDays(date: Date, days: number): Date {
 
 type Props = {
   room: StudyRoom | null;
+  /** Your bookings plus other students' bookings (they occupy rooms too). */
   bookings: StudyBooking[];
+  /** Current campus time from the page's ticking clock. */
+  now: Date;
   onClose: () => void;
   onConfirm: (booking: StudyBooking) => void;
 };
 
-export function StudyRoomBookingDialog({ room, bookings, onClose, onConfirm }: Props) {
-  const today = useMemo(() => startOfDay(campusNow()), []);
-  const maxDate = useMemo(() => addDays(today, ADVANCE_BOOKING_DAYS), [today]);
+export function StudyRoomBookingDialog({ room, bookings, now, onClose, onConfirm }: Props) {
+  const today = startOfDay(now);
+  const todayKey = formatDateKey(today);
+  const maxDate = addDays(today, ADVANCE_BOOKING_DAYS);
+  // Today stays selectable only while at least one slot (of either length) has not started.
+  const todayHasSlotsLeft = ALL_TIME_SLOTS.some((s) => !slotHasStarted(todayKey, s.id, now));
   const [selectedDate, setSelectedDate] = useState<Date>(today);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [duration, setDuration] = useState<SlotDuration>(60);
@@ -62,24 +70,36 @@ export function StudyRoomBookingDialog({ room, bookings, onClose, onConfirm }: P
 
   const dateKey = formatDateKey(selectedDate);
   const slots = useMemo(() => slotsForDuration(duration), [duration]);
+  // One slot per day: days you already booked (including ones removed from history) can't be picked.
+  const ownBookedDates = useMemo(
+    () => new Set(bookings.filter((b) => b.bookedBy === STUDENT.id).map((b) => b.date)),
+    [bookings],
+  );
+  const dateAlreadyBooked = ownBookedDates.has(dateKey);
 
   useEffect(() => {
     if (!room) return;
-    const now = startOfDay(campusNow());
+    const current = campusNow();
+    const start = startOfDay(current);
     const bookedDates = new Set(
       bookings.filter((b) => b.bookedBy === STUDENT.id).map((b) => b.date),
     );
-    let initialDate = now;
+    const openSlot = (key: string) =>
+      slotsForDuration(60).find(
+        (s) =>
+          !isSlotBooked(bookings, room.id, key, s.id, current) && !slotHasStarted(key, s.id, current),
+      );
+    // Open on the first day you have no booking yet and that still has a slot to book.
+    let initialDate = start;
     for (let offset = 0; offset <= ADVANCE_BOOKING_DAYS; offset++) {
-      const candidate = addDays(now, offset);
-      if (!bookedDates.has(formatDateKey(candidate))) {
+      const candidate = addDays(start, offset);
+      const key = formatDateKey(candidate);
+      if (!bookedDates.has(key) && openSlot(key)) {
         initialDate = candidate;
         break;
       }
     }
-    const initialKey = formatDateKey(initialDate);
-    const initialSlots = slotsForDuration(60);
-    const firstOpen = initialSlots.find((s) => !isSlotBooked(bookings, room.id, initialKey, s.id));
+    const firstOpen = openSlot(formatDateKey(initialDate));
     setSelectedDate(initialDate);
     setDuration(60);
     setSlotId(firstOpen?.id ?? "");
@@ -95,12 +115,15 @@ export function StudyRoomBookingDialog({ room, bookings, onClose, onConfirm }: P
 
   useEffect(() => {
     if (!room) return;
+    const unavailable = (id: string) =>
+      isSlotBooked(bookings, room.id, dateKey, id, now) || slotHasStarted(dateKey, id, now);
     const exists = slots.some((s) => s.id === slotId);
-    if (!exists || isSlotBooked(bookings, room.id, dateKey, slotId)) {
-      const nextOpen = slots.find((s) => !isSlotBooked(bookings, room.id, dateKey, s.id));
-      setSlotId(nextOpen?.id ?? "");
+    if (!exists || unavailable(slotId)) {
+      const nextOpen = slots.find((s) => !unavailable(s.id));
+      const nextId = nextOpen?.id ?? "";
+      if (nextId !== slotId) setSlotId(nextId);
     }
-  }, [room, bookings, dateKey, slotId, slots]);
+  }, [room, bookings, dateKey, slotId, slots, now]);
 
   if (!room) return null;
 
@@ -118,6 +141,7 @@ export function StudyRoomBookingDialog({ room, bookings, onClose, onConfirm }: P
       rawPartners: partners,
       existingBookings: bookings,
       today,
+      now: campusNow(),
     });
     if (!result.ok) {
       setError(result.error);
@@ -194,12 +218,22 @@ export function StudyRoomBookingDialog({ room, bookings, onClose, onConfirm }: P
                   }}
                   disabled={(d) => {
                     const day = startOfDay(d);
-                    return day < today || day > maxDate;
+                    if (day < today || day > maxDate) return true;
+                    const key = formatDateKey(day);
+                    if (ownBookedDates.has(key)) return true;
+                    return key === todayKey && !todayHasSlotsLeft;
                   }}
                   className={cn("p-3 pointer-events-auto")}
                 />
               </PopoverContent>
             </Popover>
+            {dateAlreadyBooked ? (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                You already have a booking on this date. Only one slot per day is allowed, so pick another date.
+              </p>
+            ) : ownBookedDates.size > 0 ? (
+              <p className="text-xs text-muted-foreground">Greyed-out dates are days you have already booked.</p>
+            ) : null}
           </div>
 
           <div className="space-y-2">
@@ -236,15 +270,16 @@ export function StudyRoomBookingDialog({ room, bookings, onClose, onConfirm }: P
             </div>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Time slot">
               {slots.map((slot) => {
-                const booked = isSlotBooked(bookings, room.id, dateKey, slot.id);
-                const selected = slotId === slot.id && !booked;
+                const booked = isSlotBooked(bookings, room.id, dateKey, slot.id, now);
+                const started = slotHasStarted(dateKey, slot.id, now);
+                const selected = slotId === slot.id && !booked && !started;
                 return (
                   <Button
                     key={slot.id}
                     type="button"
                     size="sm"
                     variant={selected ? "default" : "outline"}
-                    disabled={booked}
+                    disabled={booked || started}
                     aria-pressed={selected}
                     onClick={() => {
                       setSlotId(slot.id);
@@ -253,11 +288,21 @@ export function StudyRoomBookingDialog({ room, bookings, onClose, onConfirm }: P
                     className="justify-between tabular-nums"
                   >
                     <span>{slot.label}</span>
-                    {booked && <span className="text-[10px] uppercase">Booked</span>}
+                    {booked ? (
+                      <span className="text-[10px] uppercase">Booked</span>
+                    ) : started ? (
+                      <span className="text-[10px] uppercase">Passed</span>
+                    ) : null}
                   </Button>
                 );
               })}
             </div>
+            {!slotId && !dateAlreadyBooked && (
+              <p className="text-xs text-muted-foreground">
+                No {duration === 90 ? "1 hr 30 min" : "1-hour"} slots left on this date. Choose another date
+                {duration === 90 ? " or the 1-hour length" : ""}.
+              </p>
+            )}
           </div>
 
           {room.kind === "group" && (
@@ -353,7 +398,7 @@ export function StudyRoomBookingDialog({ room, bookings, onClose, onConfirm }: P
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!slotId}>
+            <Button type="submit" disabled={!slotId || dateAlreadyBooked}>
               Confirm booking
             </Button>
           </div>

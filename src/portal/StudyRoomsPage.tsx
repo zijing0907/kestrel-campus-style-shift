@@ -16,15 +16,18 @@ import {
 import { Button } from "@/components/ui/button";
 import { STUDENT } from "./mock";
 import { campusNow } from "./timetable";
+import { useCampusClock } from "./useCampusClock";
 import {
   ALL_TIME_SLOTS,
   bookingPhase,
   bookingReference,
+  canCancelBooking,
   canCheckIn,
   checkInHint,
   formatDateKey,
   roomAvailability,
   STUDY_ROOMS,
+  withOtherBookings,
   type RoomKind,
   type StudyBooking,
   type StudyRoom,
@@ -56,10 +59,16 @@ export function StudyRoomsPage() {
   const [bookingRoom, setBookingRoom] = useState<StudyRoom | null>(null);
   const [notice, setNotice] = useState<string>("");
   const [confirmCancelId, setConfirmCancelId] = useState<string>("");
-  const { bookings, addBooking, checkInBooking, cancelBooking } = useStudyBookings();
+  const { bookings, addBooking, checkInBooking, cancelBooking, hideBooking } = useStudyBookings();
 
-  const now = campusNow();
+  const now = useCampusClock();
   const todayKey = formatDateKey(now);
+  // Rooms are shared: other students' sample bookings take up slots too. Recomputed once per day.
+  const roomBookings = useMemo(
+    () => withOtherBookings(bookings, now),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bookings, todayKey],
+  );
 
   const visibleRooms = filter === "all" ? STUDY_ROOMS : STUDY_ROOMS.filter((r) => r.kind === filter);
 
@@ -67,12 +76,13 @@ export function StudyRoomsPage() {
     const active: StudyBooking[] = [];
     const past: StudyBooking[] = [];
     for (const b of bookings) {
-      if (bookingPhase(b, now) === "past") past.push(b);
+      if (b.hidden) continue;
+      const phase = bookingPhase(b, now);
+      if (phase === "past" || phase === "released") past.push(b);
       else active.push(b);
     }
     return { activeBookings: active, pastBookings: past.reverse() };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bookings, todayKey]);
+  }, [bookings, now]);
 
   function handleConfirmBooking(booking: StudyBooking) {
     addBooking(booking);
@@ -177,7 +187,7 @@ export function StudyRoomsPage() {
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {visibleRooms.map((room) => {
-                const availability = roomAvailability(room, bookings, todayKey, now);
+                const availability = roomAvailability(room, roomBookings, todayKey, now);
                 return (
                   <article
                     key={room.id}
@@ -214,8 +224,8 @@ export function StudyRoomsPage() {
                       <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span>
                           {availability.freeSlots > 0
-                            ? `${availability.freeSlots} of ${availability.totalSlots} slots free today`
-                            : "Fully booked today"}
+                            ? `${availability.freeSlots} ${availability.freeSlots === 1 ? "slot" : "slots"} left today`
+                            : "No slots left today"}
                         </span>
                         {availability.nextFree && (
                           <span className="font-medium text-navy">
@@ -223,13 +233,8 @@ export function StudyRoomsPage() {
                           </span>
                         )}
                       </p>
-                      <Button
-                        size="sm"
-                        className="mt-2 w-full"
-                        disabled={availability.freeSlots === 0}
-                        onClick={() => setBookingRoom(room)}
-                      >
-                        {availability.freeSlots === 0 ? "No slots left today" : "Book slot"}
+                      <Button size="sm" className="mt-2 w-full" onClick={() => setBookingRoom(room)}>
+                        {availability.freeSlots === 0 ? "Book for another day" : "Book slot"}
                       </Button>
                     </div>
                   </article>
@@ -246,7 +251,10 @@ export function StudyRoomsPage() {
                 <li>Full name and UTAR student ID of all group members must be provided during booking.</li>
                 <li>Slots are available in 1-hour or 1 hour 30 minute durations.</li>
                 <li>Each patron or group is allowed ONE slot per day; members from the same group cannot book another slot on the same day.</li>
-                <li>Check-in is open from 15 minutes before the slot until the slot ends.</li>
+                <li>
+                  Check-in opens 15 minutes before the slot and closes 15 minutes after it starts. If nobody checks in
+                  by then, the room is released for others, and the booking still counts as your slot for that day.
+                </li>
               </ol>
             </aside>
           </section>
@@ -277,6 +285,7 @@ export function StudyRoomsPage() {
                   const slot = SLOT_BY_ID.get(booking.slotId);
                   const checkedIn = booking.status === "checked-in";
                   const openNow = canCheckIn(booking, now);
+                  const cancellable = canCancelBooking(booking, now);
                   return (
                     <article
                       key={booking.id}
@@ -340,14 +349,18 @@ export function StudyRoomsPage() {
                             <QrCode className="size-4" />
                             {checkedIn ? "Checked in" : "Check in"}
                           </Button>
-                          {confirmCancelId === booking.id ? (
+                          {!cancellable ? null : confirmCancelId === booking.id ? (
                             <>
                               <Button
                                 size="sm"
                                 variant="destructive"
                                 onClick={() => {
-                                  cancelBooking(booking.id);
                                   setConfirmCancelId("");
+                                  if (!canCancelBooking(booking, campusNow())) {
+                                    setNotice("This slot has already started, so it can no longer be cancelled.");
+                                    return;
+                                  }
+                                  cancelBooking(booking.id);
                                   setNotice(`Cancelled booking ${bookingReference(booking)}.`);
                                 }}
                               >
@@ -368,6 +381,11 @@ export function StudyRoomsPage() {
                         <span className="text-right text-[11px] text-muted-foreground">
                           {checkedIn ? "Attendance recorded for this slot" : checkInHint(booking, now)}
                         </span>
+                        {!cancellable && !checkedIn && (
+                          <span className="text-right text-[11px] text-muted-foreground">
+                            Slot has started · can't be cancelled
+                          </span>
+                        )}
                       </div>
                     </article>
                   );
@@ -377,7 +395,7 @@ export function StudyRoomsPage() {
 
             {pastBookings.length > 0 && (
               <div className="space-y-3 pt-4">
-                <h3 className="font-display text-lg text-navy">Completed slots</h3>
+                <h3 className="font-display text-lg text-navy">Past bookings</h3>
                 {pastBookings.map((booking) => {
                   const room = ROOM_BY_ID.get(booking.roomId);
                   const slot = SLOT_BY_ID.get(booking.slotId);
@@ -395,7 +413,7 @@ export function StudyRoomsPage() {
                           <span className="text-sm text-muted-foreground">{room?.name ?? "Study Room"}</span>
                           <span className="inline-flex items-center gap-1 rounded bg-secondary px-2 py-0.5 text-xs font-medium text-navy">
                             {checkedIn ? <CheckCircle2 className="size-3.5" /> : <Clock className="size-3.5" />}
-                            {checkedIn ? "Attended" : "Not checked in"}
+                            {checkedIn ? "Attended" : "No-show · room released"}
                           </span>
                         </div>
                         <p className="text-xs text-muted-foreground">
@@ -408,7 +426,7 @@ export function StudyRoomsPage() {
                         size="sm"
                         variant="ghost"
                         onClick={() => {
-                          cancelBooking(booking.id);
+                          hideBooking(booking.id);
                           setNotice(`Removed booking ${bookingReference(booking)} from your history.`);
                         }}
                       >
@@ -425,7 +443,8 @@ export function StudyRoomsPage() {
 
         <StudyRoomBookingDialog
           room={bookingRoom}
-          bookings={bookings}
+          bookings={roomBookings}
+          now={now}
           onClose={() => setBookingRoom(null)}
           onConfirm={handleConfirmBooking}
         />

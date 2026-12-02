@@ -6,14 +6,20 @@ import {
   STUDY_ROOMS,
   bookingPhase,
   bookingReference,
+  canCancelBooking,
   canCheckIn,
   checkInHint,
   createDemoBookings,
+  isReleased,
+  isSlotBooked,
   isValidUtarEmail,
   isValidUtarStudentId,
   roomAvailability,
+  sampleOtherBookings,
+  slotHasStarted,
   slotsOverlap,
   validateBookingInput,
+  withOtherBookings,
   type StudyBooking,
 } from "@/portal/studyRooms";
 import { STUDENT } from "@/portal/mock";
@@ -232,21 +238,35 @@ function makeBooking(date: string, slotId: string, id = `t-${date}-${slotId}`): 
 }
 
 describe("Check-in window and booking reference", () => {
-  it("opens check-in 15 minutes before the slot and closes it when the slot ends", () => {
+  it("opens check-in 15 minutes before the slot and closes it 15 minutes after the start", () => {
     const upcoming = makeBooking("2026-12-02", "16:00-17:00");
-    const open = makeBooking("2026-12-02", "15:00-16:00");
+    const open = makeBooking("2026-12-02", "15:30-17:00");
+    const noShow = makeBooking("2026-12-02", "15:00-16:00");
     const ended = makeBooking("2026-12-02", "14:00-15:00");
 
     expect(bookingPhase(upcoming, NOW)).toBe("upcoming");
     expect(canCheckIn(upcoming, NOW)).toBe(false);
     expect(checkInHint(upcoming, NOW)).toContain("15 min");
+    expect(canCheckIn(upcoming, new Date(2026, 11, 2, 15, 45))).toBe(true);
 
     expect(bookingPhase(open, NOW)).toBe("open");
     expect(canCheckIn(open, NOW)).toBe(true);
+    expect(checkInHint(open, NOW)).toContain("15:45");
+
+    expect(bookingPhase(noShow, NOW)).toBe("released");
+    expect(canCheckIn(noShow, NOW)).toBe(false);
+    expect(checkInHint(noShow, NOW)).toContain("released");
 
     expect(bookingPhase(ended, NOW)).toBe("past");
     expect(canCheckIn(ended, NOW)).toBe(false);
     expect(checkInHint(ended, NOW)).toContain("ended");
+  });
+
+  it("keeps a checked-in booking until the slot ends", () => {
+    const attended = { ...makeBooking("2026-12-02", "15:00-16:00"), status: "checked-in" as const };
+    expect(isReleased(attended, NOW)).toBe(false);
+    expect(bookingPhase(attended, NOW)).toBe("open");
+    expect(bookingPhase(attended, new Date(2026, 11, 2, 16, 0))).toBe("past");
   });
 
   it("gives every booking a stable, unique reference code", () => {
@@ -259,11 +279,19 @@ describe("Check-in window and booking reference", () => {
 });
 
 describe("Room availability on the browse grid", () => {
-  it("counts free 1-hour slots and points at the next one that has not started", () => {
+  it("counts only free 1-hour slots that have not started and points at the next one", () => {
     const availability = roomAvailability(groupRoom, [makeBooking("2026-12-02", "15:00-16:00")], "2026-12-02", NOW);
     expect(availability.totalSlots).toBe(ONE_HOUR_SLOTS.length);
-    expect(availability.freeSlots).toBe(ONE_HOUR_SLOTS.length - 1);
+    expect(availability.freeSlots).toBe(6); // 16:00 to 21:00 starts are still ahead at 15:30
     expect(availability.nextFree?.id).toBe("16:00-17:00");
+    const tomorrow = roomAvailability(groupRoom, [], "2026-12-03", NOW);
+    expect(tomorrow.freeSlots).toBe(ONE_HOUR_SLOTS.length);
+  });
+
+  it("reports no slots left late in the evening", () => {
+    const late = roomAvailability(groupRoom, [], "2026-12-02", new Date(2026, 11, 2, 21, 15));
+    expect(late.freeSlots).toBe(0);
+    expect(late.nextFree).toBeNull();
   });
 
   it("reports no free slots when the room is booked all day", () => {
@@ -285,5 +313,145 @@ describe("Demo bookings", () => {
 
     const lateNight = createDemoBookings(new Date(2026, 11, 2, 23, 0));
     expect(new Set(lateNight.map((b) => b.date)).size).toBe(2);
+  });
+});
+
+describe("Slots that have already started", () => {
+  const book = (slotId: string, now: Date, dateKey = "2026-12-02") =>
+    validateBookingInput({
+      room: quietPod,
+      dateKey,
+      slotId,
+      bookerEmail: DEFAULT_STUDENT_EMAIL,
+      rawPartners: [],
+      existingBookings: [],
+      today: new Date(2026, 11, 2),
+      now,
+    });
+
+  it("treats a slot as started from its start time", () => {
+    expect(slotHasStarted("2026-12-02", "16:00-17:00", NOW)).toBe(false);
+    expect(slotHasStarted("2026-12-02", "15:00-16:00", NOW)).toBe(true);
+    expect(slotHasStarted("2026-12-02", "15:30-17:00", NOW)).toBe(true);
+    expect(slotHasStarted("2026-12-03", "08:00-09:00", NOW)).toBe(false);
+  });
+
+  it("refuses to book a slot that has ended or is in progress today", () => {
+    const ended = book("08:00-09:00", NOW);
+    expect(ended.ok).toBe(false);
+    if (!ended.ok) expect(ended.error).toContain("already started");
+    expect(book("15:00-16:00", NOW).ok).toBe(false);
+    expect(book("14:00-15:30", NOW).ok).toBe(false);
+  });
+
+  it("still allows later slots today and any slot on later days", () => {
+    expect(book("16:00-17:00", NOW).ok).toBe(true);
+    expect(book("08:00-09:00", NOW, "2026-12-03").ok).toBe(true);
+  });
+});
+
+describe("Cancelling and removing bookings", () => {
+  it("allows cancelling only until the slot starts", () => {
+    const later = makeBooking("2026-12-02", "16:00-17:00");
+    expect(canCancelBooking(later, NOW)).toBe(true);
+    expect(canCancelBooking(later, new Date(2026, 11, 2, 15, 50))).toBe(true); // check-in open, not started
+    expect(canCancelBooking(later, new Date(2026, 11, 2, 16, 0))).toBe(false);
+    expect(canCancelBooking(makeBooking("2026-12-02", "14:00-15:00"), NOW)).toBe(false);
+    expect(canCancelBooking({ ...later, status: "checked-in" }, NOW)).toBe(false);
+  });
+
+  it("keeps a booking removed from history counting towards the one-slot-per-day limit", () => {
+    const usedThisMorning = { ...makeBooking("2026-12-02", "09:00-10:00"), roomId: "pod-101", hidden: true };
+    const second = validateBookingInput({
+      room: quietPod,
+      dateKey: "2026-12-02",
+      slotId: "17:00-18:00",
+      bookerEmail: DEFAULT_STUDENT_EMAIL,
+      rawPartners: [],
+      existingBookings: [usedThisMorning],
+      today: new Date(2026, 11, 2),
+      now: NOW,
+    });
+    expect(second.ok).toBe(false);
+    if (!second.ok) expect(second.error).toContain("ONE slot per day");
+  });
+});
+
+describe("No-show release", () => {
+  const noShow = { ...makeBooking("2026-12-02", "14:00-15:30"), roomId: "pod-101" };
+
+  it("releases a booking nobody checked in to by 15 minutes after the start", () => {
+    expect(isReleased(noShow, new Date(2026, 11, 2, 14, 14))).toBe(false);
+    expect(isReleased(noShow, new Date(2026, 11, 2, 14, 15))).toBe(true);
+  });
+
+  it("frees the room for the rest of the slot", () => {
+    const at = new Date(2026, 11, 2, 14, 20);
+    expect(isSlotBooked([noShow], "pod-101", "2026-12-02", "15:00-16:00")).toBe(true);
+    expect(isSlotBooked([noShow], "pod-101", "2026-12-02", "15:00-16:00", at)).toBe(false);
+    expect(roomAvailability(quietPod, [noShow], "2026-12-02", at).nextFree?.id).toBe("15:00-16:00");
+  });
+
+  it("still counts a released booking as the student's slot for that day", () => {
+    const second = validateBookingInput({
+      room: STUDY_ROOMS.find((r) => r.id === "pod-102")!,
+      dateKey: "2026-12-02",
+      slotId: "17:00-18:00",
+      bookerEmail: DEFAULT_STUDENT_EMAIL,
+      rawPartners: [],
+      existingBookings: [noShow],
+      today: new Date(2026, 11, 2),
+      now: new Date(2026, 11, 2, 14, 20),
+    });
+    expect(second.ok).toBe(false);
+    if (!second.ok) expect(second.error).toContain("ONE slot per day");
+  });
+});
+
+describe("Other students' sample bookings", () => {
+  const others = sampleOtherBookings(NOW);
+
+  it("covers today and the next 7 days, and is the same every time for the same day", () => {
+    const dates = new Set(others.map((b) => b.date));
+    expect([...dates].sort()).toEqual(["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09"]);
+    expect(sampleOtherBookings(new Date(2026, 11, 2, 9, 0))).toEqual(others);
+    expect(others.every((b) => b.bookedBy !== STUDENT.id)).toBe(true);
+  });
+
+  it("never double-books a room and leaves every room partly free", () => {
+    for (const b of others) {
+      const clash = others.filter((o) => o !== b && o.roomId === b.roomId && o.date === b.date && slotsOverlap(o.slotId, b.slotId));
+      expect(clash).toEqual([]);
+    }
+    for (const room of STUDY_ROOMS) {
+      const week = others.filter((b) => b.roomId === room.id).length;
+      expect(week).toBeGreaterThan(0);
+      expect(week).toBeLessThan(ONE_HOUR_SLOTS.length * 8);
+    }
+  });
+
+  it("gives way to the student's own bookings and doesn't use up the student's daily slot", () => {
+    const own = makeBooking("2026-12-03", "10:00-11:00");
+    const merged = withOtherBookings([own], NOW);
+    const clashes = merged.filter((b) => b !== own && b.roomId === own.roomId && b.date === own.date && slotsOverlap(b.slotId, own.slotId));
+    expect(clashes).toEqual([]);
+    const freeSlot = ONE_HOUR_SLOTS.find((s) => !isSlotBooked(merged, "pod-102", "2026-12-04", s.id))!;
+    const result = validateBookingInput({
+      room: STUDY_ROOMS.find((r) => r.id === "pod-102")!,
+      dateKey: "2026-12-04",
+      slotId: freeSlot.id,
+      bookerEmail: DEFAULT_STUDENT_EMAIL,
+      rawPartners: [],
+      existingBookings: merged,
+      today: NOW,
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it("makes the browse grid show some slots as taken", () => {
+    const merged = withOtherBookings([], NOW);
+    const morning = new Date(2026, 11, 3, 7, 0);
+    const busiest = Math.min(...STUDY_ROOMS.map((r) => roomAvailability(r, merged, "2026-12-03", morning).freeSlots));
+    expect(busiest).toBeLessThan(ONE_HOUR_SLOTS.length);
   });
 });

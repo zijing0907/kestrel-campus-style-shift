@@ -40,6 +40,8 @@ export type StudyBooking = {
   partners: GroupMember[];
   status: "upcoming" | "checked-in";
   checkedInAt?: string;
+  /** Removed from the student's history view; still counts for the one-slot-per-day rule. */
+  hidden?: boolean;
 };
 
 export const STUDY_BOOKINGS_STORAGE = "kestrel-study-bookings";
@@ -222,18 +224,66 @@ export function slotsOverlap(slotA: string, slotB: string): boolean {
   return a[0] < b[1] && b[0] < a[1];
 }
 
+/**
+ * Whether the room is taken for any part of this slot. Pass `now` to treat no-show bookings
+ * (released 15 minutes after their start) as free again.
+ */
 export function isSlotBooked(
   bookings: StudyBooking[],
   roomId: string,
   dateKey: string,
   slotId: string,
+  now?: Date,
 ): boolean {
   return bookings.some(
-    (b) => b.roomId === roomId && b.date === dateKey && slotsOverlap(b.slotId, slotId),
+    (b) =>
+      b.roomId === roomId &&
+      b.date === dateKey &&
+      slotsOverlap(b.slotId, slotId) &&
+      !(now && isReleased(b, now)),
   );
 }
 
+/** True once the slot's start time has been reached (campus time). Started slots can't be booked or cancelled. */
+export function slotHasStarted(dateKey: string, slotId: string, now: Date): boolean {
+  const day = parseDateKey(dateKey);
+  const range = slotRange(slotId);
+  if (!day || !range) return false;
+  const start = new Date(day);
+  start.setMinutes(range[0]);
+  return now >= start;
+}
+
+/**
+ * A booking can be cancelled only before its slot starts. Afterwards it stays on record,
+ * so cancelling can't be used to free the day for a second slot.
+ */
+export function canCancelBooking(booking: StudyBooking, now: Date): boolean {
+  return booking.status !== "checked-in" && !slotHasStarted(booking.date, booking.slotId, now);
+}
+
 export const CHECK_IN_EARLY_MINUTES = 15;
+/** Minutes after the start time that check-in stays open before a no-show booking is released. */
+export const CHECK_IN_GRACE_MINUTES = 15;
+
+function minutesAfterStart(booking: StudyBooking, minutes: number): Date | null {
+  const day = parseDateKey(booking.date);
+  const range = slotRange(booking.slotId);
+  if (!day || !range) return null;
+  const at = new Date(day);
+  at.setMinutes(range[0] + minutes);
+  return at;
+}
+
+/**
+ * A booking nobody checked in to by 15 minutes after its start. The room is released for
+ * others, but the booking still counts as the student's slot for that day.
+ */
+export function isReleased(booking: StudyBooking, now: Date): boolean {
+  if (booking.status === "checked-in") return false;
+  const deadline = minutesAfterStart(booking, CHECK_IN_GRACE_MINUTES);
+  return deadline !== null && now >= deadline;
+}
 
 function slotStartAt(dayMidnight: Date, slot: TimeSlot): Date {
   const d = new Date(dayMidnight);
@@ -248,7 +298,10 @@ function slotEndAt(dayMidnight: Date, slot: TimeSlot): Date {
 }
 
 /** Where a booking sits relative to the current campus time. */
-export function bookingPhase(booking: StudyBooking, now: Date): "upcoming" | "open" | "past" {
+export function bookingPhase(
+  booking: StudyBooking,
+  now: Date,
+): "upcoming" | "open" | "released" | "past" {
   const day = parseDateKey(booking.date);
   const range = slotRange(booking.slotId);
   if (!day || !range) return "upcoming";
@@ -257,6 +310,7 @@ export function bookingPhase(booking: StudyBooking, now: Date): "upcoming" | "op
   const ends = new Date(day);
   ends.setMinutes(range[1]);
   if (now >= ends) return "past";
+  if (isReleased(booking, now)) return "released";
   if (now >= opens) return "open";
   return "upcoming";
 }
@@ -267,7 +321,13 @@ export function canCheckIn(booking: StudyBooking, now: Date): boolean {
 
 export function checkInHint(booking: StudyBooking, now: Date): string {
   const phase = bookingPhase(booking, now);
-  if (phase === "open") return "Check-in is open now";
+  if (phase === "open") {
+    const closes = minutesAfterStart(booking, CHECK_IN_GRACE_MINUTES);
+    if (booking.status === "checked-in" || !closes) return "Check-in is open now";
+    const hhmm = `${String(closes.getHours()).padStart(2, "0")}:${String(closes.getMinutes()).padStart(2, "0")}`;
+    return `Check in by ${hhmm} or the room is released`;
+  }
+  if (phase === "released") return `Not checked in within ${CHECK_IN_GRACE_MINUTES} min · room released`;
   if (phase === "past") return "This slot has ended";
   return `Check-in opens ${CHECK_IN_EARLY_MINUTES} min before the slot`;
 }
@@ -288,19 +348,17 @@ export type RoomAvailability = {
   nextFree: TimeSlot | null;
 };
 
-/** How many 1-hour slots are still free in this room on the given date. */
+/** How many 1-hour slots in this room on the given date are free and have not started yet. */
 export function roomAvailability(
   room: StudyRoom,
   bookings: StudyBooking[],
   dateKey: string,
   now: Date,
 ): RoomAvailability {
-  const day = parseDateKey(dateKey);
-  const free = ONE_HOUR_SLOTS.filter((s) => !isSlotBooked(bookings, room.id, dateKey, s.id));
-  const nextFree = day
-    ? free.find((s) => slotStartAt(day, s) > now) ?? null
-    : free[0] ?? null;
-  return { freeSlots: free.length, totalSlots: ONE_HOUR_SLOTS.length, nextFree };
+  const free = ONE_HOUR_SLOTS.filter(
+    (s) => !isSlotBooked(bookings, room.id, dateKey, s.id, now) && !slotHasStarted(dateKey, s.id, now),
+  );
+  return { freeSlots: free.length, totalSlots: ONE_HOUR_SLOTS.length, nextFree: free[0] ?? null };
 }
 
 export type BookingValidation =
@@ -315,6 +373,8 @@ export function validateBookingInput(params: {
   rawPartners: GroupMember[];
   existingBookings: StudyBooking[];
   today: Date;
+  /** Current campus time, used to refuse slots that have already started. Defaults to `today`. */
+  now?: Date;
   bookerId?: string;
 }): BookingValidation {
   const {
@@ -325,6 +385,7 @@ export function validateBookingInput(params: {
     rawPartners,
     existingBookings,
     today,
+    now = today,
     bookerId = STUDENT.id,
   } = params;
 
@@ -350,7 +411,14 @@ export function validateBookingInput(params: {
   if (!ALL_TIME_SLOTS.some((s) => s.id === slotId)) {
     return { ok: false, error: "Please select a valid time slot.", invalidPartnerIndices: [] };
   }
-  if (isSlotBooked(existingBookings, room.id, dateKey, slotId)) {
+  if (slotHasStarted(dateKey, slotId, now)) {
+    return {
+      ok: false,
+      error: "This time slot has already started. Please choose a later slot or another date.",
+      invalidPartnerIndices: [],
+    };
+  }
+  if (isSlotBooked(existingBookings, room.id, dateKey, slotId, now)) {
     return {
       ok: false,
       error: "This room is already booked for the selected date and time slot.",
@@ -502,4 +570,58 @@ export function createDemoBookings(now: Date): StudyBooking[] {
       status: "upcoming",
     },
   ];
+}
+
+function hashString(text: string): number {
+  let hash = 2166136261;
+  for (const ch of text) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return hash;
+}
+
+/** Fictional IDs for other students; chosen so they don't clash with the example IDs shown in the form. */
+const OTHER_STUDENT_IDS = ["22UEB03417", "2207718", "23UEM02291", "2301954", "22UGB04460", "2305127", "23UEB01588", "2209342"];
+
+/**
+ * Fictional 1-hour bookings by other students for today and the next 7 days, so rooms look
+ * realistically busy (more so from 11:00 to 18:00). The same day always gives the same result,
+ * and nothing is stored.
+ */
+export function sampleOtherBookings(now: Date): StudyBooking[] {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const result: StudyBooking[] = [];
+  for (let offset = 0; offset <= ADVANCE_BOOKING_DAYS; offset++) {
+    const day = new Date(start);
+    day.setDate(day.getDate() + offset);
+    const dateKey = formatDateKey(day);
+    for (const room of STUDY_ROOMS) {
+      for (const slot of ONE_HOUR_SLOTS) {
+        const peak = slot.start >= "11:00" && slot.start < "18:00";
+        const chance = (room.kind === "group" ? 30 : 25) + (peak ? 20 : 0);
+        const seed = hashString(`${room.id}|${dateKey}|${slot.id}`);
+        if (seed % 100 >= chance) continue;
+        result.push({
+          id: `other-${room.id}-${dateKey}-${slot.start}`,
+          roomId: room.id,
+          date: dateKey,
+          slotId: slot.id,
+          durationMinutes: 60,
+          bookedBy: OTHER_STUDENT_IDS[seed % OTHER_STUDENT_IDS.length]!,
+          bookerName: "Another student",
+          bookerEmail: "",
+          partners: [],
+          status: "checked-in",
+        });
+      }
+    }
+  }
+  return result;
+}
+
+/** The student's own bookings plus other students' sample bookings that don't clash with them. */
+export function withOtherBookings(own: StudyBooking[], now: Date): StudyBooking[] {
+  const others = sampleOtherBookings(now).filter(
+    (o) => !own.some((b) => b.roomId === o.roomId && b.date === o.date && slotsOverlap(b.slotId, o.slotId)),
+  );
+  return [...own, ...others];
 }

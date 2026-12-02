@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { campusNow } from "./timetable";
 import {
   STUDY_BOOKINGS_STORAGE,
+  canCancelBooking,
+  canCheckIn,
   createDemoBookings,
+  formatDateKey,
   type StudyBooking,
 } from "./studyRooms";
 
@@ -19,7 +22,8 @@ function isValidBooking(item: unknown): item is StudyBooking {
     typeof b["bookerName"] === "string" &&
     typeof b["bookerEmail"] === "string" &&
     Array.isArray(b["partners"]) &&
-    (b["status"] === "upcoming" || b["status"] === "checked-in")
+    (b["status"] === "upcoming" || b["status"] === "checked-in") &&
+    (b["hidden"] === undefined || typeof b["hidden"] === "boolean")
   );
 }
 
@@ -33,7 +37,9 @@ export function useStudyBookings() {
       if (raw !== null) {
         const parsed: unknown = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          setBookings(parsed.filter(isValidBooking));
+          // Hidden bookings from earlier days no longer affect any rule, so they can go.
+          const todayKey = formatDateKey(campusNow());
+          setBookings(parsed.filter(isValidBooking).filter((b) => !(b.hidden && b.date < todayKey)));
           setReady(true);
           return;
         }
@@ -64,13 +70,22 @@ export function useStudyBookings() {
     const now = campusNow();
     const stamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")} MYT`;
     setBookings((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, status: "checked-in", checkedInAt: stamp } : b)),
+      prev.map((b) =>
+        b.id === id && canCheckIn(b, now) ? { ...b, status: "checked-in", checkedInAt: stamp } : b,
+      ),
     );
   }, []);
 
+  /** Deletes a booking, but only before its slot starts (see canCancelBooking). */
   const cancelBooking = useCallback((id: string) => {
-    setBookings((prev) => prev.filter((b) => b.id !== id));
+    const now = campusNow();
+    setBookings((prev) => prev.filter((b) => b.id !== id || !canCancelBooking(b, now)));
   }, []);
 
-  return { bookings, ready, addBooking, checkInBooking, cancelBooking };
+  /** Removes a finished booking from the history list while keeping it on record for today's limit. */
+  const hideBooking = useCallback((id: string) => {
+    setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, hidden: true } : b)));
+  }, []);
+
+  return { bookings, ready, addBooking, checkInBooking, cancelBooking, hideBooking };
 }
