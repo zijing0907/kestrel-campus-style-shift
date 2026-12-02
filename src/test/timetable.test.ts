@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SESSIONS, attendanceSummary, type AttendanceRecord } from "@/portal/timetable";
 import { STUDENT, scheduleFor } from "@/portal/mock";
-import {
-  ATTENDANCE_STORAGE_KEY,
-  readStoredAttendance,
-  writeStoredAttendance,
-} from "@/portal/useAttendance";
+import { DEMO_ATTENDANCE } from "@/portal/attendanceDemo";
+import { useAttendance } from "@/portal/useAttendance";
+import { renderHook } from "@testing-library/react";
 describe("supplied timetable", () => {
   it("uses the supplied student identity", () =>
     expect(STUDENT).toMatchObject({ name: "Chew Zi Jing", id: "24UEB01176" }));
@@ -73,26 +71,35 @@ describe("80% attendance rule", () => {
   it("warns when the remaining classes cannot recover eligibility", () =>
     expect(attendanceSummary("UECS2194", records(0, 6)).unrecoverable).toBe(true));
 });
-describe("local attendance persistence", () => {
-  it("persists valid records under kestrel_attendance_records and ignores invalid entries", () => {
-    window.localStorage.removeItem(ATTENDANCE_STORAGE_KEY);
-    expect(readStoredAttendance()).toEqual([]);
-    writeStoredAttendance([
-      { session_id: "mon-web", week: 1, status: "attended" },
-      { session_id: "thu-web", week: 1, status: "missed" },
-    ]);
-    expect(readStoredAttendance()).toEqual([
-      { session_id: "mon-web", week: 1, status: "attended" },
-      { session_id: "thu-web", week: 1, status: "missed" },
-    ]);
-    window.localStorage.setItem(
-      ATTENDANCE_STORAGE_KEY,
-      JSON.stringify([
-        { session_id: "mon-web", week: 2, status: "attended" },
-        { session_id: "mon-web", week: 2, status: "invalid" },
-      ]),
-    );
-    expect(readStoredAttendance()).toEqual([{ session_id: "mon-web", week: 2, status: "attended" }]);
-    window.localStorage.removeItem(ATTENDANCE_STORAGE_KEY);
+describe("completed-term demo attendance", () => {
+  it("records all 12 sessions in every week through week 14", () => {
+    expect(DEMO_ATTENDANCE).toHaveLength(168);
+    for (const session of SESSIONS) {
+      const rows = DEMO_ATTENDANCE.filter((r) => r.session_id === session.id);
+      expect(rows.map((r) => r.week)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
+      expect(rows.every((r) => r.status === "attended" || r.status === "missed")).toBe(true);
+    }
+  });
+  it("provides completed safe and at-risk examples", () => {
+    expect(attendanceSummary("UECS2194", DEMO_ATTENDANCE)).toMatchObject({
+      attended: 26,
+      missed: 2,
+      remaining: 0,
+      atRisk: false,
+    });
+    expect(attendanceSummary("UECS2354", DEMO_ATTENDANCE)).toMatchObject({
+      attended: 22,
+      missed: 6,
+      remaining: 0,
+      atRisk: true,
+      unrecoverable: true,
+    });
+  });
+  it("does not expose student editing or accept previous local edits", () => {
+    window.localStorage.setItem("kestrel_attendance_records", "[]");
+    const { result } = renderHook(() => useAttendance());
+    expect(result.current.records).toEqual(DEMO_ATTENDANCE);
+    expect(result.current).not.toHaveProperty("mark");
+    window.localStorage.removeItem("kestrel_attendance_records");
   });
 });

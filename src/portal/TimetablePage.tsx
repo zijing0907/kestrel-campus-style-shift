@@ -42,7 +42,7 @@ export function TimetablePage() {
   const [tab, setTab] = useState<"timetable" | "attendance">("timetable");
   const [view, setView] = useState<"week" | "day">("week");
   const [day, setDay] = useState(1);
-  const [week, setWeek] = useState(1);
+  const [week, setWeek] = useState(TEACHING_WEEKS);
   const [selected, setSelected] = useState<TimetableSession | null>(null);
   const attendance = useAttendance();
   useEffect(() => {
@@ -270,8 +270,8 @@ export function TimetablePage() {
               <div>
                 <h2 className="font-display text-xl text-navy">Attendance tracker</h2>
                 <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                  UTAR minimum: 80%. Rates use recorded sessions; unmarked classes are not counted
-                  as absences. Self-recorded attendance is not an official bar-list decision.
+                  Demo attendance · Completed through Week 14 · Read-only student record. UTAR
+                  minimum: 80%. Sample records are not an official bar-list decision.
                 </p>
               </div>
               <label className="text-sm">
@@ -372,19 +372,28 @@ export function TimetablePage() {
                         {WEEKDAYS[s.day - 1]} · {s.start}–{s.end} · {s.venue}
                       </p>
                     </div>
-                    <select
+                    <span
                       aria-label={`Week ${week} ${s.id} attendance`}
-                      value={
+                      className={`flex h-9 w-36 items-center gap-2 text-sm font-medium ${
                         attendance.records.find((r) => r.session_id === s.id && r.week === week)
-                          ?.status ?? "unmarked"
-                      }
-                      onChange={(e) => attendance.mark(s.id, week, e.target.value)}
-                      className="h-9 w-36 rounded-md border border-input bg-background px-3 text-sm"
+                          ?.status === "missed"
+                          ? "text-destructive"
+                          : "text-chart-2"
+                      }`}
                     >
-                      <option value="unmarked">Unmarked</option>
-                      <option value="attended">Attended</option>
-                      <option value="missed">Missed</option>
-                    </select>
+                      {attendance.records.find((r) => r.session_id === s.id && r.week === week)
+                        ?.status === "missed" ? (
+                        <>
+                          <TriangleAlert className="size-4" />
+                          Missed
+                        </>
+                      ) : (
+                        <>
+                          <Check className="size-4" />
+                          Attended
+                        </>
+                      )}
+                    </span>
                   </div>
                 ))}
               </div>
