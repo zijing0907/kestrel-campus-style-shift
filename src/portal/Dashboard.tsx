@@ -158,6 +158,7 @@ function ProfileColumn() {
 
 function AppLink({ s, className, children }: { s: Shortcut; className: string; children: ReactNode }) {
   if (s.id === "timetable") return <Link to="/timetable" className={className}>{children}</Link>;
+  if (s.id === "study-rooms") return <Link to="/study-rooms" className={className}>{children}</Link>;
   if (s.id === "coursework") return <Link to="/coursework" className={className}>{children}</Link>;
   if (s.id === "gpa-calculator") return <Link to="/gpa-calculator" className={className}>{children}</Link>;
   if (s.id === "email") return <Link to="/email" className={className}>{children}</Link>;
@@ -315,6 +316,7 @@ function MyDay() {
         )}
       </StateBlock>
       <Button asChild variant="outline" size="sm" className="mt-3 w-full"><Link to="/timetable"><Icon name="events" size={16} /> Timetable &amp; Attendance</Link></Button>
+      <Button asChild variant="outline" size="sm" className="mt-2 w-full"><Link to="/study-rooms"><Icon name="rooms" size={16} /> Study Rooms</Link></Button>
     </section>
   );
 }
@@ -438,6 +440,7 @@ export function Dashboard() {
           <span className="font-display text-2xl font-bold leading-none text-navy"><span className="mr-0.5 align-top text-[9px] text-brand">MY</span>KB</span>
           <nav className="flex gap-7 text-xs text-navy">
             {NAV.map((n) => <button key={n} className="inline-flex items-center gap-1 hover:text-brand">{n}<ChevronDown className="size-3" /></button>)}
+            <Link to="/study-rooms" className="inline-flex items-center gap-1 font-medium hover:text-brand">Study Rooms</Link>
           </nav>
           <div className="flex gap-5 text-navy">
             <button aria-label="Search" onClick={() => setSearch(true)}><Search className="size-5" /></button>

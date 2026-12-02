@@ -43,7 +43,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'coursework', label: 'Coursework', detail: 'Lectures, assignments and marks', icon: 'coursework', group: 'student', href: app('coursework') },
   { id: 'gpa-calculator', label: 'GPA calculator', detail: 'Trimester GPA, CGPA and honours', icon: 'calculator', group: 'student', href: app('gpa-calculator') },
   { id: 'library', label: 'Library', detail: 'Search the catalogue, renew loans', icon: 'library', group: 'student', href: app('library') },
-  { id: 'study-rooms', label: 'Study rooms', detail: 'Book a room for up to four hours', icon: 'rooms', group: 'student', href: app('study-rooms') },
+  { id: 'study-rooms', label: 'Study rooms', detail: 'Book group rooms and quiet pods (1h / 1.5h slots)', icon: 'rooms', group: 'student', href: '/study-rooms' },
   { id: 'tutoring', label: 'Tutoring', detail: 'Drop-in help with maths and writing', icon: 'tutoring', group: 'student', href: app('tutoring') },
   { id: 'events', label: 'Student events', detail: 'Talks, fairs and club nights', icon: 'events', group: 'student', href: app('events') },
   { id: 'clubs', label: 'Clubs', detail: 'Join a society or start one', icon: 'clubs', group: 'student', href: app('clubs') },
