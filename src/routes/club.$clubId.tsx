@@ -3,7 +3,7 @@ import { CLUBS } from "@/portal/clubs";
 import { CLUB_IMAGES } from "@/portal/clubImages";
 import { ClubDetailPage, CLUB_TABS } from "@/portal/ClubDetailPage";
 export const Route = createFileRoute("/club/$clubId")({
-  validateSearch: (search: Record<string, unknown>): { tab?: string } => typeof search["tab"] === "string" ? { tab: search["tab"] } : {},
+  validateSearch: (search: Record<string, unknown>): { tab?: string; message?: string } => ({ ...(typeof search["tab"] === "string" ? { tab: search["tab"] } : {}), ...(typeof search["message"] === "string" && search["message"].length <= 100 ? { message: search["message"] } : {}) }),
   loader: ({ params }) => { const club = CLUBS.find((c) => c.id === params.clubId); if (!club) throw notFound(); return club; },
   head: ({ loaderData }) => {
     const title = `${loaderData?.name ?? "Club unavailable"} — My Kestrel`;
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/club/$clubId")({
 });
 function ClubRoute() {
   const club = Route.useLoaderData();
-  const { tab } = Route.useSearch();
+  const { tab, message } = Route.useSearch();
   const navigate = Route.useNavigate();
-  return <ClubDetailPage key={club.id} club={club} tab={CLUB_TABS.find((t) => t === tab) ?? "Overview"} onTab={(next) => navigate({ to: ".", search: { tab: next } })} />;
+  return <ClubDetailPage key={club.id} club={club} tab={CLUB_TABS.find((t) => t === tab) ?? "Overview"} selectedMessage={message} onTab={(next) => navigate({ to: ".", search: { tab: next } })} />;
 }

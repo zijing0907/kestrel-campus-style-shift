@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { INITIAL_CLUBS_STATE, membership, moderateMessage, postMessage } from "../portal/clubs";
+import { accessibleSearchMessages, discussionSearchSchema, rankDiscussions, searchCandidates } from "../portal/discussionSearch";
+
+describe("AI discussion search", () => {
+  it("includes only joined clubs and accessible committee channels", () => {
+    const joined = membership(INITIAL_CLUBS_STATE, "finance", true);
+    const messages = searchCandidates(joined);
+    expect(messages.map((m) => m.id).sort()).toEqual(["finance-hello", "mbot-committee-hello", "mbot-hello"]);
+    expect(accessibleSearchMessages(["finance"], messages).map((m) => m.id)).toEqual(["finance-hello"]);
+  });
+  it("excludes removed messages and revokes search access after leaving", () => {
+    const removed = moderateMessage(INITIAL_CLUBS_STATE, "mbot", "mbot-hello", "remove", "today");
+    expect(searchCandidates(removed).map((m) => m.id)).toEqual(["mbot-committee-hello"]);
+    expect(searchCandidates(membership(removed, "mbot", false))).toEqual([]);
+  });
+  it("ranks discussions by vector meaning rather than word overlap", () => {
+    const messages = searchCandidates(postMessage(INITIAL_CLUBS_STATE, "mbot", "robotics", "robot", "today"));
+    const ranked = rankDiscussions(messages, [1, 0], messages.map((m) => m.id === "robot" ? [1, 0] : [0, 1]));
+    expect(ranked.map((m) => m.id)).toEqual(["robot"]);
+    expect(ranked[0]?.score).toBe(1);
+  });
+  it("bounds search input and rejects blank descriptions before model calls", () => {
+    expect(discussionSearchSchema.safeParse({ query: " ", joined: ["mbot"], messages: [] }).success).toBe(false);
+    expect(discussionSearchSchema.safeParse({ query: "a".repeat(501), joined: [], messages: [] }).success).toBe(false);
+    expect(discussionSearchSchema.safeParse({ query: "budget", joined: ["mbot"], messages: searchCandidates(INITIAL_CLUBS_STATE) }).success).toBe(true);
+  });
+  it("omits weak matches instead of filling results with unrelated discussions", () => {
+    const messages = searchCandidates(INITIAL_CLUBS_STATE);
+    expect(rankDiscussions(messages, [1, 0], messages.map((_, i) => i === 0 ? [1, 0] : [0.5, Math.sqrt(0.75)])).map((m) => m.id)).toEqual([messages[0]?.id]);
+    expect(rankDiscussions(messages, [1, 0], messages.map(() => [0, 1]))).toEqual([]);
+  });
+});

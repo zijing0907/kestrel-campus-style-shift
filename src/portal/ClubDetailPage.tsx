@@ -11,7 +11,7 @@ import { useClubs } from "./useClubs";
 export const CLUB_TABS = ["Overview", "Committee", "Activities", "Announcements", "Group chat", "Committee discussion"] as const;
 export type ClubTab = typeof CLUB_TABS[number];
 
-export function ClubDetailPage({ club, tab, onTab }: { club: Club; tab: ClubTab; onTab: (tab: ClubTab) => void }) {
+export function ClubDetailPage({ club, tab, onTab, selectedMessage }: { club: Club; tab: ClubTab; onTab: (tab: ClubTab) => void; selectedMessage: string | undefined }) {
   const { state, setState, ready, error } = useClubs();
   const [notice, setNotice] = useState("");
   const joined = state.joined.includes(club.id);
@@ -34,7 +34,7 @@ export function ClubDetailPage({ club, tab, onTab }: { club: Club; tab: ClubTab;
         {tab === "Committee" && <><h2 className={sectionTitle}>Society committee members</h2><div className="divide-y divide-border border-y border-border">{club.committee.map((m) => <div key={m.position} className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3 py-4 sm:grid-cols-[40px_minmax(0,1fr)_180px]"><span className="grid size-10 place-items-center rounded-full bg-muted text-sm font-semibold text-navy">{m.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</span><div className="min-w-0"><p className="font-medium text-navy">{m.name}</p><p className="mt-1 text-xs text-muted-foreground">{m.course}</p><p className="mt-1 text-xs font-medium text-brand sm:hidden">{m.position}</p></div><p className="hidden text-sm font-medium text-brand sm:block">{m.position}</p></div>)}</div></>}
         {tab === "Activities" && <><h2 className={sectionTitle}>Upcoming activities</h2>{activities}{!joined && <p className="mt-3 text-xs text-muted-foreground">Join this club to register for activities.</p>}</>}
         {tab === "Announcements" && <><h2 className={sectionTitle}>Club announcements</h2><div className="divide-y divide-border">{club.announcements.map((a) => <article key={a.id} className="border-b border-border pb-6"><p className="text-xs text-muted-foreground">{a.date} · {a.author}</p><h3 className="mt-3 text-lg font-semibold text-navy">{a.title}</h3><p className="mt-3 max-w-3xl text-sm leading-7">{a.body}</p></article>)}</div></>}
-        {(tab === "Group chat" || tab === "Committee discussion") && <ClubChat key={`${club.id}:${tab}`} clubId={club.id} channel={tab === "Committee discussion" ? "committee" : "members"} state={state} setState={setState} ready={ready} />}
+        {(tab === "Group chat" || tab === "Committee discussion") && <ClubChat key={`${club.id}:${tab}`} clubId={club.id} channel={tab === "Committee discussion" ? "committee" : "members"} state={state} setState={setState} ready={ready} selectedMessage={selectedMessage} />}
       </div>
     </main>
   </div>;
