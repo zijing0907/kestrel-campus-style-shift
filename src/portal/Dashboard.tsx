@@ -155,6 +155,7 @@ function ProfileColumn() {
 function AppLink({ s, className, children }: { s: Shortcut; className: string; children: ReactNode }) {
   if (s.id === "coursework") return <Link to="/coursework" className={className}>{children}</Link>;
   if (s.id === "email") return <Link to="/email" className={className}>{children}</Link>;
+  if (s.id === "clubs") return <Link to="/clubs" className={className}>{children}</Link>;
   return <a href={s.href} className={className}>{children}</a>;
 }
 

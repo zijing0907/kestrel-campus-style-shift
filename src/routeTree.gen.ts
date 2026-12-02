@@ -10,12 +10,19 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ClubsRouteImport } from './routes/clubs'
 import { Route as CourseworkRouteImport } from './routes/coursework'
 import { Route as EmailRouteImport } from './routes/email'
+import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClubsRoute = ClubsRouteImport.update({
+  id: '/clubs',
+  path: '/clubs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CourseworkRoute = CourseworkRouteImport.update({
@@ -28,35 +35,48 @@ const EmailRoute = EmailRouteImport.update({
   path: '/email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClubClubIdRoute = ClubClubIdRouteImport.update({
+  id: '/club/$clubId',
+  path: '/club/$clubId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/clubs': typeof ClubsRoute
   '/coursework': typeof CourseworkRoute
   '/email': typeof EmailRoute
+  '/club/$clubId': typeof ClubClubIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/clubs': typeof ClubsRoute
   '/coursework': typeof CourseworkRoute
   '/email': typeof EmailRoute
+  '/club/$clubId': typeof ClubClubIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/clubs': typeof ClubsRoute
   '/coursework': typeof CourseworkRoute
   '/email': typeof EmailRoute
+  '/club/$clubId': typeof ClubClubIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/coursework' | '/email'
+  fullPaths: '/' | '/clubs' | '/coursework' | '/email' | '/club/$clubId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/coursework' | '/email'
-  id: '__root__' | '/' | '/coursework' | '/email'
+  to: '/' | '/clubs' | '/coursework' | '/email' | '/club/$clubId'
+  id: '__root__' | '/' | '/clubs' | '/coursework' | '/email' | '/club/$clubId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ClubsRoute: typeof ClubsRoute
   CourseworkRoute: typeof CourseworkRoute
   EmailRoute: typeof EmailRoute
+  ClubClubIdRoute: typeof ClubClubIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -66,6 +86,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clubs': {
+      id: '/clubs'
+      path: '/clubs'
+      fullPath: '/clubs'
+      preLoaderRoute: typeof ClubsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/coursework': {
@@ -82,13 +109,22 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/club/$clubId': {
+      id: '/club/$clubId'
+      path: '/club/$clubId'
+      fullPath: '/club/$clubId'
+      preLoaderRoute: typeof ClubClubIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ClubsRoute: ClubsRoute,
   CourseworkRoute: CourseworkRoute,
   EmailRoute: EmailRoute,
+  ClubClubIdRoute: ClubClubIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

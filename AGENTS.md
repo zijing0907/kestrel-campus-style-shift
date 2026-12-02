@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Portal
+- Club catalogue is /clubs and detail pages are /club/$clubId with tab search state; a single browser-persisted club store owns memberships, registrations and club conversations so a future Messages view can reuse the same conversations without duplicating them.
 - Student email uses the /email route with a browser-persisted fictional mailbox and pure mail helpers; no network delivery or account connection is performed so simulation cannot send real mail.
 - Dashboard lives in src/portal/ (Dashboard.tsx, mock api/data) rendered by src/routes/index.tsx; why: single-page simulated portal ported from the Kestrel source.
 - Browser-only reads (localStorage, location, ?sim/?now/?day) happen in useEffect; why: SSR-safe hydration.
