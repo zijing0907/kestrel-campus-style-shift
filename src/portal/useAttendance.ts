@@ -1,80 +1,54 @@
-import { useEffect, useState, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import type { User } from "@supabase/supabase-js";
+import { useCallback, useEffect, useState } from "react";
 import type { AttendanceRecord } from "./timetable";
-export function useAttendance() {
-  const [user, setUser] = useState<User | null>(null);
-  const [records, setRecords] = useState<AttendanceRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let live = true;
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (live) {
-        setUser(data.session?.user ?? null);
-        setLoading(false);
-        if (error) setError(error.message);
-      }
-    });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
-    return () => {
-      live = false;
-      data.subscription.unsubscribe();
-    };
-  }, []);
-  const reload = useCallback(async () => {
-    if (!user) {
-      setRecords([]);
-      return;
-    }
-    setLoading(true);
-    const { data, error } = await supabase
-      .from("attendance_records")
-      .select("session_id,week,status")
-      .eq("user_id", user.id)
-      .eq("term", "2026-27-1");
-    if (error) setError(error.message);
-    else {
-      setRecords(data ?? []);
-      setError("");
-    }
-    setLoading(false);
-  }, [user]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-  async function mark(sessionId: string, week: number, status: string) {
-    if (!user || saving) return;
-    setSaving(true);
-    setError("");
-    try {
-      const base = supabase.from("attendance_records");
-      const { error } =
-        status === "unmarked"
-          ? await base
-              .delete()
-              .eq("user_id", user.id)
-              .eq("term", "2026-27-1")
-              .eq("session_id", sessionId)
-              .eq("week", week)
-          : await base.upsert({
-              user_id: user.id,
-              term: "2026-27-1",
-              session_id: sessionId,
-              week,
-              status,
-            });
-      if (error) setError(error.message);
-      else await reload();
-    } catch {
-      setError("Attendance could not be saved. Please try again.");
-    } finally {
-      setSaving(false);
-    }
+
+export const ATTENDANCE_STORAGE_KEY = "kestrel_attendance_records";
+
+export function readStoredAttendance(): AttendanceRecord[] {
+  try {
+    const raw = window.localStorage.getItem(ATTENDANCE_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is AttendanceRecord =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as Record<string, unknown>)["session_id"] === "string" &&
+        typeof (item as Record<string, unknown>)["week"] === "number" &&
+        ((item as Record<string, unknown>)["status"] === "attended" ||
+          (item as Record<string, unknown>)["status"] === "missed"),
+    );
+  } catch {
+    return [];
   }
-  return { user, records, loading, saving, error, mark, reload };
+}
+
+export function writeStoredAttendance(records: AttendanceRecord[]) {
+  try {
+    window.localStorage.setItem(ATTENDANCE_STORAGE_KEY, JSON.stringify(records));
+  } catch {
+    // Ignore storage quota or private browsing errors; state remains in memory.
+  }
+}
+
+export function useAttendance() {
+  const [records, setRecords] = useState<AttendanceRecord[]>([]);
+
+  useEffect(() => {
+    setRecords(readStoredAttendance());
+  }, []);
+
+  const mark = useCallback((sessionId: string, week: number, status: string) => {
+    setRecords((prev) => {
+      const filtered = prev.filter((r) => !(r.session_id === sessionId && r.week === week));
+      const next =
+        status === "attended" || status === "missed"
+          ? [...filtered, { session_id: sessionId, week, status }]
+          : filtered;
+      writeStoredAttendance(next);
+      return next;
+    });
+  }, []);
+
+  return { records, mark };
 }

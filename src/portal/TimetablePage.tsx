@@ -23,7 +23,6 @@ import {
   type TimetableSession,
 } from "./timetable";
 import { useAttendance } from "./useAttendance";
-import { AttendanceSignIn } from "./AttendanceSignIn";
 const hour = (time: string) => Number(time.split(":")[0]);
 function SessionInfo({ session }: { session: TimetableSession }) {
   return (
@@ -291,20 +290,6 @@ export function TimetablePage() {
                 </select>
               </label>
             </div>
-            {!attendance.user && !attendance.loading && <AttendanceSignIn />}
-            {attendance.error && (
-              <div role="alert" className="flex items-center gap-3 text-sm text-destructive">
-                {attendance.error}
-                <Button variant="outline" size="sm" onClick={() => void attendance.reload()}>
-                  Try again
-                </Button>
-              </div>
-            )}
-            {attendance.loading && (
-              <p role="status" className="text-sm text-muted-foreground">
-                Loading attendance…
-              </p>
-            )}
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {COURSES.map((c) => {
                 const summary = attendanceSummary(c.code, attendance.records);
@@ -389,12 +374,11 @@ export function TimetablePage() {
                     </div>
                     <select
                       aria-label={`Week ${week} ${s.id} attendance`}
-                      disabled={!attendance.user || attendance.loading || attendance.saving}
                       value={
                         attendance.records.find((r) => r.session_id === s.id && r.week === week)
                           ?.status ?? "unmarked"
                       }
-                      onChange={(e) => void attendance.mark(s.id, week, e.target.value)}
+                      onChange={(e) => attendance.mark(s.id, week, e.target.value)}
                       className="h-9 w-36 rounded-md border border-input bg-background px-3 text-sm"
                     >
                       <option value="unmarked">Unmarked</option>
@@ -404,11 +388,6 @@ export function TimetablePage() {
                   </div>
                 ))}
               </div>
-              {attendance.saving && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  Saving attendance…
-                </p>
-              )}
             </div>
           </section>
         )}

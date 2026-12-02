@@ -166,3 +166,62 @@
     color: var(--color-foreground);
   }
 }
+
+/* Course identities are shared by the timetable and attendance register. */
+:root {
+  --course-web: oklch(0.45 0.13 235);
+  --course-project: oklch(0.43 0.12 160);
+  --course-os: oklch(0.46 0.14 305);
+  --course-design: oklch(0.48 0.12 65);
+  --course-testing: oklch(0.48 0.15 20);
+}
+.dark {
+  --course-web: oklch(0.8 0.1 235);
+  --course-project: oklch(0.8 0.1 160);
+  --course-os: oklch(0.8 0.1 305);
+  --course-design: oklch(0.8 0.1 65);
+  --course-testing: oklch(0.8 0.1 20);
+}
+.course-tone-UECS2194 { --course-tone: var(--course-web); }
+.course-tone-UECS2033 { --course-tone: var(--course-project); }
+.course-tone-UECS2403 { --course-tone: var(--course-os); }
+.course-tone-UECS2344 { --course-tone: var(--course-design); }
+.course-tone-UECS2354 { --course-tone: var(--course-testing); }
+.course-swatch { background: var(--course-tone); }
+.course-label { color: var(--course-tone); }
+.timetable-grid { display: grid; grid-template-columns: 64px repeat(5, minmax(0, 1fr)); grid-template-rows: 48px repeat(10, 110px) 24px; background: repeating-linear-gradient(to bottom, transparent 0, transparent 109px, var(--border) 109px, var(--border) 110px); background-position: 0 48px; }
+.timetable-corner { grid-column: 1; grid-row: 1; padding: 16px 8px; background: var(--background); }
+.timetable-day { grid-row: 1; border-left: 1px solid var(--border); background: var(--secondary); padding: 6px; }
+.timetable-hour { grid-column: 1; padding: 7px 8px; border-right: 1px solid var(--border); background: var(--background); }
+.timetable-session, .day-session { border-color: var(--course-tone); background: color-mix(in oklch, var(--course-tone) 9%, var(--background)); color: var(--course-tone); }
+.timetable-session { display: flex; align-items: flex-start; justify-content: flex-start; height: auto; min-height: 0; margin: 3px; padding: 8px 10px; border-left: 3px solid var(--course-tone); text-align: left; white-space: normal; font-size: 12px; overflow: hidden; }
+.timetable-session:hover, .day-session:hover { background: color-mix(in oklch, var(--course-tone) 18%, var(--background)); color: var(--course-tone); }
+.timetable-free { grid-column: 6; grid-row: 3; text-align: center; padding-top: 20px; }
+.timetable-end { grid-column: 1; grid-row: 12; padding: 3px 8px; background: var(--background); }
+.timetable-column-1 { grid-column: 2; }
+.timetable-column-2 { grid-column: 3; }
+.timetable-column-3 { grid-column: 4; }
+.timetable-column-4 { grid-column: 5; }
+.timetable-column-5 { grid-column: 6; }
+.timetable-row-0 { grid-row: 2; }
+.timetable-start-0 { grid-row-start: 2; }
+.timetable-row-1 { grid-row: 3; }
+.timetable-start-1 { grid-row-start: 3; }
+.timetable-row-2 { grid-row: 4; }
+.timetable-start-2 { grid-row-start: 4; }
+.timetable-row-3 { grid-row: 5; }
+.timetable-start-3 { grid-row-start: 5; }
+.timetable-row-4 { grid-row: 6; }
+.timetable-start-4 { grid-row-start: 6; }
+.timetable-row-5 { grid-row: 7; }
+.timetable-start-5 { grid-row-start: 7; }
+.timetable-row-6 { grid-row: 8; }
+.timetable-start-6 { grid-row-start: 8; }
+.timetable-row-7 { grid-row: 9; }
+.timetable-start-7 { grid-row-start: 9; }
+.timetable-row-8 { grid-row: 10; }
+.timetable-start-8 { grid-row-start: 10; }
+.timetable-row-9 { grid-row: 11; }
+.timetable-start-9 { grid-row-start: 11; }
+.timetable-duration-1 { grid-row-end: span 1; }
+.timetable-duration-2 { grid-row-end: span 2; }
