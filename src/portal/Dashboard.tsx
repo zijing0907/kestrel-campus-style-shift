@@ -7,6 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import banner from "@/assets/campus_banner.jpg.asset.json";
 import { api } from "./api";
+import { campusNow } from "./timetable";
 import { ACADEMIC, DEFAULT_FAVOURITES, DEFAULT_MENU } from "./mock";
 import { Icon } from "./Icon";
 import type { Course, DayEvent, Shortcut } from "./types";
@@ -50,7 +51,7 @@ function useNow() {
   useEffect(() => {
     const fixed = new URLSearchParams(location.search).get("now");
     const make = () => {
-      const d = new Date();
+      const d = campusNow();
       if (fixed) { const [h, m] = fixed.split(":"); d.setHours(Number(h ?? 0), Number(m ?? 0), 0, 0); }
       return d;
     };
@@ -156,6 +157,7 @@ function ProfileColumn() {
 }
 
 function AppLink({ s, className, children }: { s: Shortcut; className: string; children: ReactNode }) {
+  if (s.id === "timetable") return <Link to="/timetable" className={className}>{children}</Link>;
   if (s.id === "coursework") return <Link to="/coursework" className={className}>{children}</Link>;
   if (s.id === "gpa-calculator") return <Link to="/gpa-calculator" className={className}>{children}</Link>;
   if (s.id === "email") return <Link to="/email" className={className}>{children}</Link>;
@@ -312,6 +314,7 @@ function MyDay() {
           </ol>
         )}
       </StateBlock>
+      <Button asChild variant="outline" size="sm" className="mt-3 w-full"><Link to="/timetable"><Icon name="events" size={16} /> Timetable &amp; Attendance</Link></Button>
     </section>
   );
 }

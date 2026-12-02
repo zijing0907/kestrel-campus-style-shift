@@ -1,15 +1,16 @@
 // Sample data for a fictional university. Every name, number and link here is made up;
 // links point at example.com so nothing reaches a real service.
-import type { Academic, Balance, Course, Day, DayEvent, Deadline, InboxSummary, Shortcut, Student } from './types';
+import { SESSIONS } from './timetable';
+import type { Academic, Balance, Course, Day, InboxSummary, Shortcut, Student } from './types';
 
 const app = (path: string) => `https://example.com/kestrel/${path}`;
 
 export const TERM = 'Semester 1, 2026/27';
 
 export const STUDENT: Student = {
-  name: 'Priya Raman',
-  initials: 'PR',
-  id: 'KB24-00172',
+  name: 'Chew Zi Jing',
+  initials: 'CZ',
+  id: '24UEB01176',
   programme: 'BSc Computer Science',
   year: 'year 2',
 };
@@ -38,6 +39,7 @@ export const ACADEMIC: Academic = {
 };
 
 export const SHORTCUTS: Shortcut[] = [
+  { id: 'timetable', label: 'Timetable', detail: 'Weekly classes and attendance', icon: 'events', group: 'student', href: '/timetable' },
   { id: 'coursework', label: 'Coursework', detail: 'Lectures, assignments and marks', icon: 'coursework', group: 'student', href: app('coursework') },
   { id: 'gpa-calculator', label: 'GPA calculator', detail: 'Trimester GPA, CGPA and honours', icon: 'calculator', group: 'student', href: app('gpa-calculator') },
   { id: 'library', label: 'Library', detail: 'Search the catalogue, renew loans', icon: 'library', group: 'student', href: app('library') },
@@ -61,7 +63,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'map', label: 'Campus map', detail: 'Buildings, rooms, step-free routes', icon: 'map', group: 'campus', href: app('map') },
 ];
 
-export const DEFAULT_MENU = ['coursework', 'library', 'study-rooms', 'events', 'tutoring', 'campus-rec'];
+export const DEFAULT_MENU = ['timetable', 'coursework', 'library', 'study-rooms', 'events', 'tutoring', 'campus-rec'];
 
 export const INBOX: InboxSummary = { inbox: 2, announcements: 1, discussions: 4 };
 
@@ -75,36 +77,14 @@ export const COURSES: Course[] = [
 
 export const DEFAULT_FAVOURITES = ['cs2104', 'cs2120', 'ma2001'];
 
-type Template = Omit<DayEvent, 'id'>;
-
-// Monday, Wednesday, Friday
-const MWF: Template[] = [
-  { start: '09:00', end: '10:30', title: 'Software Project Management lecture', course: 'UECS2033', place: 'Hall B2', kind: 'class' },
-  { start: '11:00', end: '11:30', title: 'Project stand-up', place: 'Online', kind: 'meeting', joinUrl: app('meet/team-4') },
-  { start: '13:00', end: '15:00', title: 'Web Application Development lab', course: 'UECS2194', place: 'Lab 4.03', kind: 'class' },
-  { start: '16:00', end: '17:00', title: 'Study room booking', place: 'Library, room 2.14', kind: 'booking' },
-];
-
-// Tuesday, Thursday
-const TT: Template[] = [
-  { start: '10:00', end: '12:00', title: 'Software Design tutorial', course: 'UECS2344', place: 'Block A, room 1.07', kind: 'class' },
-  { start: '14:00', end: '15:30', title: 'Software Testing seminar', course: 'UECS2354', place: 'Block D, room 2.20', kind: 'class' },
-  { start: '15:30', end: '16:00', title: 'Advisor drop-in', place: 'Block C, room 3.12', kind: 'meeting' },
-  { start: '17:30', end: '19:00', title: 'Robotics club', place: 'Maker space', kind: 'meeting' },
-];
-
-const DEADLINES: Record<number, Omit<Deadline, 'id'>[]> = {
-  3: [{ title: 'Assignment 3', course: 'UECS2194', due: '23:59' }],
-  5: [{ title: 'Design patterns exercise', course: 'UECS2344', due: '17:00' }],
-  4: [{ title: 'Test plan draft', course: 'UECS2354', due: '12:00' }],
-};
-
 export function scheduleFor(date: Date): Day {
-  const weekday = date.getDay();
-  const key = date.toISOString().slice(0, 10);
-  const templates = weekday === 1 || weekday === 3 || weekday === 5 ? MWF : weekday === 2 || weekday === 4 ? TT : [];
+  const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   return {
-    events: templates.map((t, i) => ({ ...t, id: `${key}-${i}` })),
-    deadlines: (DEADLINES[weekday] ?? []).map((d, i) => ({ ...d, id: `${key}-d${i}` })),
+    events: SESSIONS.filter((s) => s.day === date.getDay()).map((s) => ({
+      id: `${key}-${s.id}`, start: s.start, end: s.end,
+      title: `${s.title} (${s.type}, group ${s.group})`, course: s.code,
+      place: `${s.venue} · Physical · Weeks 1–14`, kind: 'class',
+    })),
+    deadlines: [],
   };
 }
