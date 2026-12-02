@@ -9,7 +9,9 @@ import banner from "@/assets/campus_banner.jpg.asset.json";
 import { api } from "./api";
 import { DEFAULT_FAVOURITES, DEFAULT_MENU } from "./mock";
 import { Icon } from "./Icon";
-import type { Course, Shortcut } from "./types";
+import type { Course, DayEvent, Shortcut } from "./types";
+import { useClubs } from "./useClubs";
+import { myEventsOn } from "./clubs";
 import { ITEMS, unreadCount, type Item, type Kind } from "./coursework";
 import { CourseworkPanel } from "./CourseworkPanel";
 
@@ -268,6 +270,10 @@ function MyDay() {
     history.replaceState(null, "", `${location.pathname}${p.toString() ? `?${p}` : ""}`);
   };
   const nowMin = now ? now.getHours() * 60 + now.getMinutes() : 0;
+  const clubs = useClubs();
+  const dayKey = date ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}` : "";
+  const clubEvents: DayEvent[] = clubs.ready && dayKey ? myEventsOn(clubs.state, dayKey) : [];
+  const events: DayEvent[] = day.state.status === "ready" ? [...day.state.data.events, ...clubEvents].sort((a, b) => a.start.localeCompare(b.start)) : [];
   return (
     <section>
       <Heading action={
@@ -277,17 +283,17 @@ function MyDay() {
           <button aria-label="Next day" onClick={() => step(1)}><ChevronRight className="size-4" /></button>
         </div>
       }>My Day</Heading>
-      <StateBlock state={day.state} retry={day.retry} empty={day.state.status === "ready" && day.state.data.events.length + day.state.data.deadlines.length === 0}>
+      <StateBlock state={day.state} retry={day.retry} empty={day.state.status === "ready" && events.length + day.state.data.deadlines.length === 0}>
         {day.state.status === "ready" && (
           <ol className="divide-y divide-border">
-            {day.state.data.events.map((e) => {
+            {events.map((e) => {
               const over = offset < 0 || (offset === 0 && mins(e.end) <= nowMin);
               const live = offset === 0 && mins(e.start) <= nowMin && nowMin < mins(e.end);
               return (
                 <li key={e.id} className={`relative grid grid-cols-[64px_minmax(0,1fr)_auto] gap-3 py-3 ${over ? "opacity-50" : ""}`}>
                   <div className="text-[11px] leading-5 text-muted-foreground"><div>{ampm(e.start)}</div><div>{ampm(e.end)}</div></div>
                   <div className={`min-w-0 border-l-2 pl-3 ${live ? "border-brand" : "border-navy"}`}>
-                    <p className="truncate text-sm">{e.course ? `${e.course} ` : ""}{e.title}</p>
+                    <p className="truncate text-sm">{e.course ? `${e.course} ` : ""}{e.title}{e.id.startsWith("club-") && <span className="ml-1.5 text-[10px] font-medium uppercase text-brand">Club</span>}</p>
                     <p className="truncate text-xs text-muted-foreground">{e.place}{live ? " · now" : ""}{over ? " · finished" : ""}</p>
                   </div>
                   {e.joinUrl && <a href={e.joinUrl} aria-label={`Join ${e.title}`} className="text-brand"><Video className="size-4" /></a>}

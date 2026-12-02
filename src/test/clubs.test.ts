@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLUBS, INITIAL_CLUBS_STATE, canModerate, channelLocked, membership, moderateMessage, postMessage, registerActivity, toggleChannelLock, visibleMessages } from "../portal/clubs";
+import { CLUBS, INITIAL_CLUBS_STATE, SAMPLE_REPORTS, canModerate, canReport, channelLocked, hasReported, membership, moderateMessage, postMessage, registerActivity, reportMessage, reportsToReview, restoreClubsState, reviewReports, toggleChannelLock, visibleMessages } from "../portal/clubs";
 
 describe("club simulation", () => {
   it("includes the four agreed example societies and important committee positions", () => {
@@ -69,5 +69,122 @@ describe("club simulation", () => {
       const unlocked = toggleChannelLock(locked, "mbot", channel);
       expect(postMessage(unlocked, "mbot", "Resumed", "allowed", "today", channel).messages.at(-1)?.text).toBe("Resumed");
     }
+  });
+});
+
+describe("club sample conversations", () => {
+  it("gives every club a sample conversation with unique message ids", () => {
+    const ids = INITIAL_CLUBS_STATE.messages.map((m) => m.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const club of CLUBS) expect(INITIAL_CLUBS_STATE.messages.filter((m) => m.clubId === club.id && (m.channel ?? "members") === "members").length).toBeGreaterThanOrEqual(5);
+  });
+  it("shows messages in time order even when they were saved out of order", () => {
+    const posted = postMessage(INITIAL_CLUBS_STATE, "mbot", "Early", "early", "2026-12-01T00:00:00Z");
+    const dates = visibleMessages(posted, "mbot", "members").map((m) => m.date);
+    expect(dates).toEqual([...dates].sort());
+    expect(visibleMessages(posted, "mbot", "members")[0]?.id).toBe("early");
+  });
+  it("adds new sample messages and reports to older saved activity without losing it", () => {
+    const older = { joined: ["mbot", "finance"], registrations: ["mbot-robot"], lockedChannels: ["mbot:members"], messages: [{ id: "mbot-hello", clubId: "mbot", author: "Alex Tan", role: "Chairperson", text: "Welcome", date: "2026-12-02T06:00:00Z" }, { id: "mine", clubId: "mbot", author: "Zi Jing Chew", role: "Auditor", text: "Hi", date: "2026-12-02T09:00:00Z" }] };
+    const restored = restoreClubsState(older);
+    expect(restored?.joined).toEqual(["mbot", "finance"]);
+    expect(restored?.lockedChannels).toEqual(["mbot:members"]);
+    expect(restored?.messages.filter((m) => m.id === "mbot-hello")).toHaveLength(1);
+    expect(restored?.messages.find((m) => m.id === "mbot-hello")?.text).toBe("Welcome");
+    expect(restored?.messages.some((m) => m.id === "mine")).toBe(true);
+    expect(restored?.messages.some((m) => m.id === "finance-chat-1")).toBe(true);
+    expect(restored?.reports?.map((r) => r.id)).toEqual(SAMPLE_REPORTS.map((r) => r.id));
+  });
+  it("rejects unrecognised saved activity and drops malformed reports", () => {
+    expect(restoreClubsState(null)).toBeNull();
+    expect(restoreClubsState({ joined: "mbot", registrations: [], messages: [] })).toBeNull();
+    const restored = restoreClubsState({ joined: [], registrations: [], messages: [], reports: [{ id: "bad", reason: "Because" }] });
+    expect(restored?.reports?.some((r) => r.id === "bad")).toBe(false);
+  });
+});
+
+describe("reporting club messages", () => {
+  const finance = membership(INITIAL_CLUBS_STATE, "finance", true);
+  it("lets a member report someone else's message once with a reason", () => {
+    const reported = reportMessage(finance, "finance", "finance-chat-3", "Spam or scams", "  Keeps posting links  ", "r1", "2026-12-02T08:00:00Z");
+    expect(reported.reports?.at(-1)).toMatchObject({ id: "r1", clubId: "finance", messageId: "finance-chat-3", reporter: "Zi Jing Chew", reason: "Spam or scams", details: "Keeps posting links", status: "open" });
+    expect(hasReported(reported, "finance", "finance-chat-3")).toBe(true);
+    expect(canReport(reported, "finance", "finance-chat-3")).toBe(false);
+    expect(reportMessage(reported, "finance", "finance-chat-3", "Spam or scams", "", "r2", "today")).toBe(reported);
+  });
+  it("refuses unknown reasons, missing details for other reasons, own messages and clubs the student has not joined", () => {
+    expect(reportMessage(finance, "finance", "finance-chat-3", "Boring", "", "r", "today")).toBe(finance);
+    expect(reportMessage(finance, "finance", "finance-chat-3", "Something else", "   ", "r", "today")).toBe(finance);
+    expect(reportMessage(finance, "finance", "finance-chat-3", "Something else", "Off-topic advertising", "r", "today").reports?.at(-1)?.details).toBe("Off-topic advertising");
+    const mine = postMessage(finance, "finance", "Hello", "mine", "today");
+    expect(reportMessage(mine, "finance", "mine", "Spam or scams", "", "r", "today")).toBe(mine);
+    expect(reportMessage(INITIAL_CLUBS_STATE, "design", "design-chat-1", "Spam or scams", "", "r", "today")).toBe(INITIAL_CLUBS_STATE);
+    expect(reportMessage(finance, "finance", "mbot-chat-1", "Spam or scams", "", "r", "today")).toBe(finance);
+  });
+  it("keeps report details within the limit", () => {
+    const reported = reportMessage(finance, "finance", "finance-chat-3", "Something else", "x".repeat(900), "r", "today");
+    expect(reported.reports?.at(-1)?.details).toHaveLength(500);
+  });
+  it("shows open reports to the committee only", () => {
+    expect(reportsToReview(INITIAL_CLUBS_STATE, "mbot", "members").map((item) => item.message.id)).toEqual(["mbot-chat-5"]);
+    expect(reportsToReview(INITIAL_CLUBS_STATE, "mbot", "committee")).toEqual([]);
+    const reported = reportMessage(finance, "finance", "finance-chat-3", "Spam or scams", "", "r1", "today");
+    expect(reportsToReview(reported, "finance", "members")).toEqual([]);
+  });
+  it("lets the committee remove a reported message and closes its reports", () => {
+    const reviewed = reviewReports(INITIAL_CLUBS_STATE, "mbot", "mbot-chat-5", "remove", "2026-12-02T08:00:00Z");
+    expect(reviewed.messages.find((m) => m.id === "mbot-chat-5")).toMatchObject({ text: "", removed: { by: "Zi Jing Chew" } });
+    expect(reviewed.reports?.find((r) => r.messageId === "mbot-chat-5")).toMatchObject({ status: "removed", reviewedBy: "Zi Jing Chew", reviewedAt: "2026-12-02T08:00:00Z" });
+    expect(reportsToReview(reviewed, "mbot", "members")).toEqual([]);
+  });
+  it("lets the committee keep a reported message", () => {
+    const reviewed = reviewReports(INITIAL_CLUBS_STATE, "mbot", "mbot-chat-5", "dismiss", "today");
+    expect(reviewed.messages.find((m) => m.id === "mbot-chat-5")?.removed).toBeUndefined();
+    expect(reviewed.reports?.find((r) => r.messageId === "mbot-chat-5")?.status).toBe("dismissed");
+    expect(reportsToReview(reviewed, "mbot", "members")).toEqual([]);
+  });
+  it("closes open reports when the committee removes a message directly", () => {
+    const removed = moderateMessage(INITIAL_CLUBS_STATE, "mbot", "mbot-chat-5", "remove", "today");
+    expect(removed.reports?.find((r) => r.messageId === "mbot-chat-5")?.status).toBe("removed");
+    expect(moderateMessage(INITIAL_CLUBS_STATE, "mbot", "mbot-chat-5", "pin", "today").reports?.find((r) => r.messageId === "mbot-chat-5")?.status).toBe("open");
+  });
+  it("denies report review to ordinary members and to committee members who have left", () => {
+    const reported = reportMessage(finance, "finance", "finance-chat-3", "Spam or scams", "", "r1", "today");
+    expect(reviewReports(reported, "finance", "finance-chat-3", "remove", "today")).toBe(reported);
+    const left = membership(INITIAL_CLUBS_STATE, "mbot", false);
+    expect(reviewReports(left, "mbot", "mbot-chat-5", "dismiss", "today")).toBe(left);
+  });
+});
+
+import { describe as d2, expect as e2, it as i2 } from "vitest";
+import * as C from "@/portal/clubs";
+d2("club schedule, committee posts and replies", () => {
+  const base = C.INITIAL_CLUBS_STATE;
+  i2("registered activities show in My events and on that day's timeline", () => {
+    const s = C.registerActivity(base, "mbot", "mbot-robot");
+    e2(C.myEvents(s).map((e) => e.activity.id)).toEqual(["mbot-robot"]);
+    e2(C.myEventsOn(s, "2026-12-12")).toMatchObject([{ start: "10:00", end: "12:00", place: "Innovation Lab, Block C" }]);
+    e2(C.myEventsOn(s, "2026-12-13")).toEqual([]);
+  });
+  i2("spot count includes the student and full activities cannot be joined", () => {
+    const a = C.clubActivities(base, "mbot").find((x) => x.id === "mbot-robot")!;
+    e2(C.spotsTaken(base, a)).toBe(15);
+    e2(C.spotsTaken(C.registerActivity(base, "mbot", "mbot-robot"), a)).toBe(16);
+    let s = C.createActivity(base, "mbot", { title: "Tiny", day: "2026-12-20", start: "09:00", end: "10:00", venue: "Lab", capacity: 1 }, "t1");
+    s = { ...s, createdActivities: s.createdActivities!.map((x) => ({ ...x, registered: 1 })) };
+    e2(C.registerActivity(s, "mbot", "t1").registrations).not.toContain("t1");
+  });
+  i2("only committee members of a joined club can create activities and announcements", () => {
+    const input = { title: "Hack night", day: "2026-12-20", start: "18:00", end: "21:00", venue: "Lab", capacity: 20 };
+    e2(C.clubActivities(C.createActivity(base, "mbot", input, "x"), "mbot").some((a) => a.id === "x")).toBe(true);
+    e2(C.createActivity(C.membership(base, "engineering", true), "engineering", input, "y").createdActivities ?? []).toEqual([]);
+    e2(C.clubAnnouncements(C.postAnnouncement(base, "mbot", "Hi", "Body", "an", new Date()), "mbot")[0]?.author).toBe("Zi Jing Chew · Auditor");
+    e2(C.postAnnouncement(C.membership(base, "finance", true), "finance", "Hi", "Body", "an", new Date()).createdAnnouncements ?? []).toEqual([]);
+  });
+  i2("replies keep a link to a message in the same channel", () => {
+    const s = C.postMessage(base, "mbot", "Yes", "r1", "2026-12-02T08:00:00Z", "members", "mbot-chat-3");
+    e2(s.messages.find((m) => m.id === "r1")?.replyTo).toBe("mbot-chat-3");
+    const bad = C.postMessage(base, "mbot", "Yes", "r2", "2026-12-02T08:00:00Z", "members", "engineering-chat-1");
+    e2(bad.messages.find((m) => m.id === "r2")?.replyTo).toBeUndefined();
   });
 });

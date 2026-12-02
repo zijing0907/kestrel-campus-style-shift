@@ -1,4 +1,5 @@
 # Student portal
+- [x] Add My Events view and My Day sync, committee-posted activities and announcements, spot counts, pinned-message jumping and chat replies; verified in tests and browser.
 - [x] Add AI discussion search across accessible club chats, with relevant-message links; verified real AI Gateway results across joined clubs, original-message navigation, access filtering, weak-match exclusion and phone/desktop layouts.
 - [x] Add committee-only discussion and simulated pin, remove and chat-lock moderation; verified committee access, ordinary-member restrictions, separate channels, saved moderation changes and phone/desktop layouts.
 - [x] Add four example clubs with committee positions, activities, announcements, membership and simulated group chat; verified browser persistence, membership, registration, chat and mobile layouts.
