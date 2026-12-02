@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ClubsRouteImport } from './routes/clubs'
 import { Route as CourseworkRouteImport } from './routes/coursework'
 import { Route as EmailRouteImport } from './routes/email'
+import { Route as GpaCalculatorRouteImport } from './routes/gpa-calculator'
 import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +36,11 @@ const EmailRoute = EmailRouteImport.update({
   path: '/email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GpaCalculatorRoute = GpaCalculatorRouteImport.update({
+  id: '/gpa-calculator',
+  path: '/gpa-calculator',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClubClubIdRoute = ClubClubIdRouteImport.update({
   id: '/club/$clubId',
   path: '/club/$clubId',
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   '/clubs': typeof ClubsRoute
   '/coursework': typeof CourseworkRoute
   '/email': typeof EmailRoute
+  '/gpa-calculator': typeof GpaCalculatorRoute
   '/club/$clubId': typeof ClubClubIdRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/clubs': typeof ClubsRoute
   '/coursework': typeof CourseworkRoute
   '/email': typeof EmailRoute
+  '/gpa-calculator': typeof GpaCalculatorRoute
   '/club/$clubId': typeof ClubClubIdRoute
 }
 export interface FileRoutesById {
@@ -61,14 +69,34 @@ export interface FileRoutesById {
   '/clubs': typeof ClubsRoute
   '/coursework': typeof CourseworkRoute
   '/email': typeof EmailRoute
+  '/gpa-calculator': typeof GpaCalculatorRoute
   '/club/$clubId': typeof ClubClubIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/clubs' | '/coursework' | '/email' | '/club/$clubId'
+  fullPaths:
+    | '/'
+    | '/clubs'
+    | '/coursework'
+    | '/email'
+    | '/gpa-calculator'
+    | '/club/$clubId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/clubs' | '/coursework' | '/email' | '/club/$clubId'
-  id: '__root__' | '/' | '/clubs' | '/coursework' | '/email' | '/club/$clubId'
+  to:
+    | '/'
+    | '/clubs'
+    | '/coursework'
+    | '/email'
+    | '/gpa-calculator'
+    | '/club/$clubId'
+  id:
+    | '__root__'
+    | '/'
+    | '/clubs'
+    | '/coursework'
+    | '/email'
+    | '/gpa-calculator'
+    | '/club/$clubId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -76,6 +104,7 @@ export interface RootRouteChildren {
   ClubsRoute: typeof ClubsRoute
   CourseworkRoute: typeof CourseworkRoute
   EmailRoute: typeof EmailRoute
+  GpaCalculatorRoute: typeof GpaCalculatorRoute
   ClubClubIdRoute: typeof ClubClubIdRoute
 }
 
@@ -109,6 +138,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/gpa-calculator': {
+      id: '/gpa-calculator'
+      path: '/gpa-calculator'
+      fullPath: '/gpa-calculator'
+      preLoaderRoute: typeof GpaCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/club/$clubId': {
       id: '/club/$clubId'
       path: '/club/$clubId'
@@ -124,6 +160,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsRoute: ClubsRoute,
   CourseworkRoute: CourseworkRoute,
   EmailRoute: EmailRoute,
+  GpaCalculatorRoute: GpaCalculatorRoute,
   ClubClubIdRoute: ClubClubIdRoute,
 }
 export const routeTree = rootRouteImport

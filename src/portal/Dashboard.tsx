@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleUserRound, Grid3x3, Home, Inbox,
+  Calculator, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleUserRound, Grid3x3, Home, Inbox,
   MessageCircle, MessageSquare, Pencil, Search, Star, Eye, EyeOff, Video, X, Plus, Settings, CalendarPlus,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import banner from "@/assets/campus_banner.jpg.asset.json";
 import { api } from "./api";
-import { DEFAULT_FAVOURITES, DEFAULT_MENU } from "./mock";
+import { ACADEMIC, DEFAULT_FAVOURITES, DEFAULT_MENU } from "./mock";
 import { Icon } from "./Icon";
 import type { Course, DayEvent, Shortcut } from "./types";
+import { summarizeEnrolledCourses } from "./gpa";
 import { useClubs } from "./useClubs";
 import { myEventsOn } from "./clubs";
 import { ITEMS, unreadCount, type Item, type Kind } from "./coursework";
@@ -156,6 +157,7 @@ function ProfileColumn() {
 
 function AppLink({ s, className, children }: { s: Shortcut; className: string; children: ReactNode }) {
   if (s.id === "coursework") return <Link to="/coursework" className={className}>{children}</Link>;
+  if (s.id === "gpa-calculator") return <Link to="/gpa-calculator" className={className}>{children}</Link>;
   if (s.id === "email") return <Link to="/email" className={className}>{children}</Link>;
   if (s.id === "clubs") return <Link to="/clubs" className={className}>{children}</Link>;
   return <a href={s.href} className={className}>{children}</a>;
@@ -316,13 +318,54 @@ function MyDay() {
 
 function Courses() {
   const courses = useResource((a) => api.courses(a));
+  const academic = useResource((a) => api.academic(a));
   const [favs, setFavs] = useStored<string[]>("kestrel-favs", DEFAULT_FAVOURITES);
   const [grades, setGrades] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const list: Course[] = courses.state.status === "ready" ? courses.state.data.filter((c) => showAll || favs.includes(c.id)) : [];
+  const allCourses: Course[] = courses.state.status === "ready" ? courses.state.data : [];
+  const list: Course[] = allCourses.filter((c) => showAll || favs.includes(c.id));
+  const standing = useMemo(() => {
+    if (allCourses.length === 0) return null;
+    const prior = academic.state.status === "ready" && academic.state.data ? academic.state.data : ACADEMIC;
+    return summarizeEnrolledCourses(allCourses, prior.gpa, prior.creditsEarned);
+  }, [allCourses, academic.state]);
   return (
     <section>
-      <Heading action={<button className="text-xs text-muted-foreground underline" onClick={() => setShowAll(!showAll)}>{showAll ? "Favorites" : "All"}</button>}>{showAll ? "All Courses" : "Favorite Courses"}</Heading>
+      <Heading action={<button className="text-xs text-muted-foreground underline" onClick={() => setShowAll(!showAll)}>{showAll ? "Favorites" : "All"}</button>}>My Courses &amp; Grades</Heading>
+      {standing && (
+        <div className="mt-3 rounded-lg border border-border bg-secondary/50 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-navy">Academic Standing</span>
+            {standing.honours && (
+              <span className="rounded bg-navy px-2 py-0.5 text-[10px] font-semibold uppercase text-navy-foreground">
+                {standing.honours}
+              </span>
+            )}
+          </div>
+          <dl className="mt-2 grid grid-cols-2 gap-2">
+            <div className="rounded border border-border bg-background px-2.5 py-1.5">
+              <dt className="text-[10px] text-muted-foreground">Trimester GPA</dt>
+              <dd className="font-display text-xl text-navy tabular-nums">
+                {standing.trimesterGpa !== null ? standing.trimesterGpa.toFixed(2) : "—"}
+              </dd>
+            </div>
+            <div className="rounded border border-border bg-background px-2.5 py-1.5">
+              <dt className="text-[10px] text-muted-foreground">Cumulative CGPA</dt>
+              <dd className="font-display text-xl text-brand tabular-nums">
+                {standing.cumulativeCgpa !== null ? standing.cumulativeCgpa.toFixed(2) : "—"}
+              </dd>
+            </div>
+          </dl>
+          <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span>{standing.enrolledCredits.toFixed(1)} cr enrolled ({standing.totalCreditHours.toFixed(1)} cr graded)</span>
+          </div>
+          <Button asChild size="sm" variant="outline" className="mt-2.5 w-full border-navy/30 text-xs font-semibold text-navy hover:bg-navy hover:text-navy-foreground">
+            <Link to="/gpa-calculator">
+              <Calculator className="size-3.5" /> Open GPA Calculator
+            </Link>
+          </Button>
+        </div>
+      )}
       <button className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground" aria-pressed={grades} onClick={() => setGrades(!grades)}>
         {grades ? "Hide my grades" : "Show my grades"} {grades ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
       </button>

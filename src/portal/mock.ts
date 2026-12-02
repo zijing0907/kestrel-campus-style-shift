@@ -39,6 +39,7 @@ export const ACADEMIC: Academic = {
 
 export const SHORTCUTS: Shortcut[] = [
   { id: 'coursework', label: 'Coursework', detail: 'Lectures, assignments and marks', icon: 'coursework', group: 'student', href: app('coursework') },
+  { id: 'gpa-calculator', label: 'GPA calculator', detail: 'Trimester GPA, CGPA and honours', icon: 'calculator', group: 'student', href: app('gpa-calculator') },
   { id: 'library', label: 'Library', detail: 'Search the catalogue, renew loans', icon: 'library', group: 'student', href: app('library') },
   { id: 'study-rooms', label: 'Study rooms', detail: 'Book a room for up to four hours', icon: 'rooms', group: 'student', href: app('study-rooms') },
   { id: 'tutoring', label: 'Tutoring', detail: 'Drop-in help with maths and writing', icon: 'tutoring', group: 'student', href: app('tutoring') },
