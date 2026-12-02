@@ -1,4 +1,5 @@
 # Student portal
+- [x] Add committee-only discussion and simulated pin, remove and chat-lock moderation; verified committee access, ordinary-member restrictions, separate channels, saved moderation changes and phone/desktop layouts.
 - [x] Add four example clubs with committee positions, activities, announcements, membership and simulated group chat; verified browser persistence, membership, registration, chat and mobile layouts.
 - [x] Add simulated student email with folders, compose, replies and browser persistence; verified sending, drafts, read state, archive, trash, restore and phone layout.
 - [x] Bring in the uploaded assignment upload, download, replacement and file-format changes; verified with tests and browser downloads.
