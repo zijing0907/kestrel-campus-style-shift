@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CourseworkRouteImport } from './routes/coursework'
+import { Route as EmailRouteImport } from './routes/email'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +23,40 @@ const CourseworkRoute = CourseworkRouteImport.update({
   path: '/coursework',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EmailRoute = EmailRouteImport.update({
+  id: '/email',
+  path: '/email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/coursework': typeof CourseworkRoute
+  '/email': typeof EmailRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/coursework': typeof CourseworkRoute
+  '/email': typeof EmailRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/coursework': typeof CourseworkRoute
+  '/email': typeof EmailRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/coursework'
+  fullPaths: '/' | '/coursework' | '/email'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/coursework'
-  id: '__root__' | '/' | '/coursework'
+  to: '/' | '/coursework' | '/email'
+  id: '__root__' | '/' | '/coursework' | '/email'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CourseworkRoute: typeof CourseworkRoute
+  EmailRoute: typeof EmailRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CourseworkRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/email': {
+      id: '/email'
+      path: '/email'
+      fullPath: '/email'
+      preLoaderRoute: typeof EmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CourseworkRoute: CourseworkRoute,
+  EmailRoute: EmailRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
