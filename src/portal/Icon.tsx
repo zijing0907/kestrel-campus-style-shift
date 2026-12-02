@@ -3,6 +3,7 @@ import {
   BookOpen,
   Briefcase,
   Bus,
+  Calculator,
   CalendarDays,
   Car,
   DoorOpen,
@@ -31,6 +32,7 @@ import {
 // One icon library (Lucide) for the whole app, mapped to the portal's own names.
 export const ICONS = {
   coursework: BookOpen,
+  calculator: Calculator,
   library: Library,
   rooms: DoorOpen,
   tutoring: GraduationCap,
