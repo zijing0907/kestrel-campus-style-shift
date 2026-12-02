@@ -4,6 +4,7 @@ import {
   MessageCircle, MessageSquare, Pencil, Search, Star, Eye, EyeOff, Video, X, Plus, Settings, CalendarPlus,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import banner from "@/assets/campus_banner.jpg.asset.json";
 import { api } from "./api";
 import { DEFAULT_FAVOURITES, DEFAULT_MENU } from "./mock";
@@ -153,6 +154,7 @@ function ProfileColumn() {
 
 function AppLink({ s, className, children }: { s: Shortcut; className: string; children: ReactNode }) {
   if (s.id === "coursework") return <Link to="/coursework" className={className}>{children}</Link>;
+  if (s.id === "email") return <Link to="/email" className={className}>{children}</Link>;
   return <a href={s.href} className={className}>{children}</a>;
 }
 
@@ -386,8 +388,8 @@ export function Dashboard() {
           </nav>
           <div className="flex gap-5 text-navy">
             <button aria-label="Search" onClick={() => setSearch(true)}><Search className="size-5" /></button>
-            <button aria-label="Messages"><MessageCircle className="size-5" /></button>
-            <button aria-label="Inbox"><Inbox className="size-5" /></button>
+            <Button asChild variant="ghost" size="icon"><Link to="/email" aria-label="Student email" title="Student email"><MessageCircle className="size-5" /></Link></Button>
+            <Button asChild variant="ghost" size="icon"><Link to="/email" aria-label="Email inbox" title="Email inbox"><Inbox className="size-5" /></Link></Button>
           </div>
         </div>
         <div className="grid h-12 grid-cols-[40px_1fr_40px] items-center px-3 lg:hidden">
@@ -419,6 +421,7 @@ export function Dashboard() {
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-background py-2 text-[10px] lg:hidden">
         {[[Home, "Home"], [MessageSquare, "Messages"], [Search, "Search"], [Star, "Favorites"], [Grid3x3, "Menu"]].map(([I, label], i) => {
           const G = I as typeof Home;
+          if (label === "Messages") return <Button key="Messages" asChild variant="ghost" className="h-auto flex-col gap-0.5 p-0 text-[10px] text-navy"><Link to="/email"><G className="size-5" />Messages</Link></Button>;
           return (
             <button key={label as string} onClick={() => label === "Search" && setSearch(true)} className={`flex flex-col items-center gap-0.5 ${i === 0 ? "text-brand" : "text-navy"}`}>
               <G className="size-5" />{label as string}

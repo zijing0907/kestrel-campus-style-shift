@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Portal
+- Student email uses the /email route with a browser-persisted fictional mailbox and pure mail helpers; no network delivery or account connection is performed so simulation cannot send real mail.
 - Dashboard lives in src/portal/ (Dashboard.tsx, mock api/data) rendered by src/routes/index.tsx; why: single-page simulated portal ported from the Kestrel source.
 - Browser-only reads (localStorage, location, ?sim/?now/?day) happen in useEffect; why: SSR-safe hydration.
 - Coursework page is the /coursework route (course and tab in the URL); simulated state stays in localStorage; why: simulation only, no backend data needed.
