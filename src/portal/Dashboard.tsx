@@ -14,7 +14,7 @@ import type { Course, DayEvent, Shortcut } from "./types";
 import { summarizeEnrolledCourses } from "./gpa";
 import { useClubs } from "./useClubs";
 import { myEventsOn } from "./clubs";
-import { ITEMS, unreadCount, type Item, type Kind } from "./coursework";
+import { ITEMS, refreshSampleText, unreadCount, type Item, type Kind } from "./coursework";
 import { CourseworkPanel } from "./CourseworkPanel";
 
 type Res<T> = { status: "loading" } | { status: "error" } | { status: "ready"; data: T };
@@ -35,12 +35,13 @@ function useResource<T>(load: (attempt: number) => Promise<T>, deps: unknown[] =
   return { state, retry: useCallback(() => setAttempt((a) => a + 1), []) };
 }
 
-function useStored<T>(key: string, initial: T) {
+function useStored<T>(key: string, initial: T, restore?: (saved: T) => T) {
   const [value, setValue] = useState<T>(initial);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    try { const raw = localStorage.getItem(key); if (raw) setValue(JSON.parse(raw) as T); } catch { /* ignore */ }
+    try { const raw = localStorage.getItem(key); if (raw) { const saved = JSON.parse(raw) as T; setValue(restore ? restore(saved) : saved); } } catch { /* ignore */ }
     setReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   useEffect(() => { if (ready) try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ } }, [key, value, ready]);
   return [value, setValue] as const;
@@ -238,7 +239,7 @@ function MenuColumn({ catalogue }: { catalogue: ReturnType<typeof useResource<Sh
 
 function Glance() {
   const inbox = useResource((a) => api.inbox(a));
-  const [items, setItems] = useStored<Item[]>("kestrel-coursework-uecs", ITEMS);
+  const [items, setItems] = useStored<Item[]>("kestrel-coursework-uecs", ITEMS, refreshSampleText);
   const [panel, setPanel] = useState<Kind | null>(null);
   const empty = inbox.state.status === "ready" && inbox.state.data.inbox + inbox.state.data.announcements + inbox.state.data.discussions === 0;
   const shown = empty ? [] : items;

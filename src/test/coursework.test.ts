@@ -40,3 +40,31 @@ describe("what-if grades", () => {
     expect(whatIfGrade(ASSIGNMENTS, "cs2104", { as1: 0, as2: 150 }).average).toBe(88);
   });
 });
+
+import { refreshSampleText } from "@/portal/coursework";
+import { STUDENT } from "@/portal/mock";
+
+describe("coursework sample wording", () => {
+  it("greets the simulated student by name", () => {
+    const firstName = STUDENT.name.split(" ").slice(1).join(" "); // Chew Zi Jing → Zi Jing
+    for (const item of ITEMS) {
+      const greeting = /^(Hi|Hello|Dear) ([^,]+),/.exec(item.body);
+      if (greeting) expect(greeting[2]).toBe(firstName);
+    }
+  });
+  it("updates old saved wording but keeps read state, replies and the student's own threads", () => {
+    const saved = startThread(
+      addReply(markRead(ITEMS.map((i) => (i.id === "m1" ? { ...i, body: "Hi Priya, old text" } : i)), "m1"), "d2", "You", "Both", "1 PM"),
+      { course: "UECS2194", subject: "Lab 5?", body: "When is it out?" }, "You", "Just now", "t1",
+    );
+    const restored = refreshSampleText(saved);
+    const m1 = restored.find((i) => i.id === "m1");
+    expect(m1?.body).toMatch(/^Hi Zi Jing,/);
+    expect(m1?.unread).toBe(false);
+    expect(restored.find((i) => i.id === "d2")?.replies).toHaveLength(1);
+    expect(restored.find((i) => i.id === "t1")?.subject).toBe("Lab 5?");
+  });
+  it("falls back to the samples when saved data is not a list", () => {
+    expect(refreshSampleText(null as unknown as typeof ITEMS)).toBe(ITEMS);
+  });
+});

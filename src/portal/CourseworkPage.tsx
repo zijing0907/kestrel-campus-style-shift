@@ -7,14 +7,14 @@ import {
   isPastDue, simulatedNow, submit, timeLeft, whatIfGrade, type Assignment, type WhatIf,
 } from "./assignments";
 import { clearFiles, loadFile, saveFile } from "./submissionFiles";
-import { ITEMS, unreadCount, type Item, type Kind } from "./coursework";
+import { ITEMS, refreshSampleText, unreadCount, type Item, type Kind } from "./coursework";
 import { CourseworkPanel } from "./CourseworkPanel";
 import { Button } from "@/components/ui/button";
 
-function useStored<T>(key: string, initial: T) {
+function useStored<T>(key: string, initial: T, restore?: (saved: T) => T) {
   const [value, setValue] = useState<T>(initial);
   const [ready, setReady] = useState(false);
-  useEffect(() => { try { const r = localStorage.getItem(key); if (r) setValue(JSON.parse(r) as T); } catch { /* ignore */ } setReady(true); }, [key]);
+  useEffect(() => { try { const r = localStorage.getItem(key); if (r) { const saved = JSON.parse(r) as T; setValue(restore ? restore(saved) : saved); } } catch { /* ignore */ } setReady(true); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ready) try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ } }, [key, value, ready]);
   return [value, setValue] as const;
 }
@@ -40,7 +40,7 @@ export function CourseworkPage({ courseId, tab, now: pinnedNow, onSelect }: {
 }) {
   const course = COURSES.find((c) => c.id === courseId) ?? COURSES[0];
   const [work, setWork] = useStored<Assignment[]>("kestrel-assignments-uecs-v2", ASSIGNMENTS);
-  const [items, setItems] = useStored<Item[]>("kestrel-coursework-uecs", ITEMS);
+  const [items, setItems] = useStored<Item[]>("kestrel-coursework-uecs", ITEMS, refreshSampleText);
   const [panel, setPanel] = useState<Kind | null>(null);
   const [whatIf, setWhatIf] = useState<WhatIf>({});
   const clock = useClock(pinnedNow);
