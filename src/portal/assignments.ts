@@ -102,21 +102,3 @@ export function timeLeft(a: Assignment, now: Date): string {
   return `Closes in ${parts.filter(Boolean).join(" ")}`;
 }
 
-/** Marks a student is trying out, by assignment id. Only marks from 0 to 100 count. */
-export type WhatIf = Record<string, number | undefined>;
-const validMark = (m: number | undefined): m is number => m !== undefined && Number.isFinite(m) && m >= 0 && m <= 100;
-
-/**
- * Projected course result: graded marks plus what-if marks for ungraded work, weighted.
- * `final` assumes 0 for any work still without a mark, so it is the grade the student would finish with.
- */
-export function whatIfGrade(list: Assignment[], course: string, marks: WhatIf): { average: number | null; final: number; counted: number; total: number } {
-  const mine = list.filter((a) => a.course === course);
-  const total = mine.reduce((t, a) => t + a.weight, 0);
-  let counted = 0, points = 0;
-  for (const a of mine) {
-    const m = a.status === "graded" ? a.mark : marks[a.id];
-    if (validMark(m)) { counted += a.weight; points += m * a.weight; }
-  }
-  return { average: counted ? Math.round(points / counted) : null, final: total ? Math.round(points / total) : 0, counted, total };
-}
