@@ -10,17 +10,31 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ClubsRouteImport } from './routes/clubs'
 import { Route as CourseworkRouteImport } from './routes/coursework'
 import { Route as EmailRouteImport } from './routes/email'
 import { Route as GpaCalculatorRouteImport } from './routes/gpa-calculator'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as StudyRoomsRouteImport } from './routes/study-rooms'
 import { Route as TimetableRouteImport } from './routes/timetable'
+import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticated/library'
+import { Route as AuthenticatedLibraryCounterRouteImport } from './routes/_authenticated/library-counter'
 import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClubsRoute = ClubsRouteImport.update({
@@ -43,6 +57,11 @@ const GpaCalculatorRoute = GpaCalculatorRouteImport.update({
   path: '/gpa-calculator',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StudyRoomsRoute = StudyRoomsRouteImport.update({
   id: '/study-rooms',
   path: '/study-rooms',
@@ -53,6 +72,17 @@ const TimetableRoute = TimetableRouteImport.update({
   path: '/timetable',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedLibraryRoute = AuthenticatedLibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLibraryCounterRoute =
+  AuthenticatedLibraryCounterRouteImport.update({
+    id: '/library-counter',
+    path: '/library-counter',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ClubClubIdRoute = ClubClubIdRouteImport.update({
   id: '/club/$clubId',
   path: '/club/$clubId',
@@ -61,74 +91,103 @@ const ClubClubIdRoute = ClubClubIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
   '/clubs': typeof ClubsRoute
   '/coursework': typeof CourseworkRoute
   '/email': typeof EmailRoute
   '/gpa-calculator': typeof GpaCalculatorRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/study-rooms': typeof StudyRoomsRoute
   '/timetable': typeof TimetableRoute
+  '/library': typeof AuthenticatedLibraryRoute
+  '/library-counter': typeof AuthenticatedLibraryCounterRoute
   '/club/$clubId': typeof ClubClubIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
   '/clubs': typeof ClubsRoute
   '/coursework': typeof CourseworkRoute
   '/email': typeof EmailRoute
   '/gpa-calculator': typeof GpaCalculatorRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/study-rooms': typeof StudyRoomsRoute
   '/timetable': typeof TimetableRoute
+  '/library': typeof AuthenticatedLibraryRoute
+  '/library-counter': typeof AuthenticatedLibraryCounterRoute
   '/club/$clubId': typeof ClubClubIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
   '/clubs': typeof ClubsRoute
   '/coursework': typeof CourseworkRoute
   '/email': typeof EmailRoute
   '/gpa-calculator': typeof GpaCalculatorRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/study-rooms': typeof StudyRoomsRoute
   '/timetable': typeof TimetableRoute
+  '/_authenticated/library': typeof AuthenticatedLibraryRoute
+  '/_authenticated/library-counter': typeof AuthenticatedLibraryCounterRoute
   '/club/$clubId': typeof ClubClubIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/auth'
     | '/clubs'
     | '/coursework'
     | '/email'
     | '/gpa-calculator'
+    | '/reset-password'
     | '/study-rooms'
     | '/timetable'
+    | '/library'
+    | '/library-counter'
     | '/club/$clubId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/auth'
     | '/clubs'
     | '/coursework'
     | '/email'
     | '/gpa-calculator'
+    | '/reset-password'
     | '/study-rooms'
     | '/timetable'
+    | '/library'
+    | '/library-counter'
     | '/club/$clubId'
   id:
     | '__root__'
     | '/'
+    | '/_authenticated'
+    | '/auth'
     | '/clubs'
     | '/coursework'
     | '/email'
     | '/gpa-calculator'
+    | '/reset-password'
     | '/study-rooms'
     | '/timetable'
+    | '/_authenticated/library'
+    | '/_authenticated/library-counter'
     | '/club/$clubId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
   ClubsRoute: typeof ClubsRoute
   CourseworkRoute: typeof CourseworkRoute
   EmailRoute: typeof EmailRoute
   GpaCalculatorRoute: typeof GpaCalculatorRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   StudyRoomsRoute: typeof StudyRoomsRoute
   TimetableRoute: typeof TimetableRoute
   ClubClubIdRoute: typeof ClubClubIdRoute
@@ -141,6 +200,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clubs': {
@@ -171,6 +244,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GpaCalculatorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/study-rooms': {
       id: '/study-rooms'
       path: '/study-rooms'
@@ -185,6 +265,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TimetableRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/library': {
+      id: '/_authenticated/library'
+      path: '/library'
+      fullPath: '/library'
+      preLoaderRoute: typeof AuthenticatedLibraryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/library-counter': {
+      id: '/_authenticated/library-counter'
+      path: '/library-counter'
+      fullPath: '/library-counter'
+      preLoaderRoute: typeof AuthenticatedLibraryCounterRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/club/$clubId': {
       id: '/club/$clubId'
       path: '/club/$clubId'
@@ -195,12 +289,28 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedLibraryRoute: typeof AuthenticatedLibraryRoute
+  AuthenticatedLibraryCounterRoute: typeof AuthenticatedLibraryCounterRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedLibraryRoute: AuthenticatedLibraryRoute,
+  AuthenticatedLibraryCounterRoute: AuthenticatedLibraryCounterRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
   ClubsRoute: ClubsRoute,
   CourseworkRoute: CourseworkRoute,
   EmailRoute: EmailRoute,
   GpaCalculatorRoute: GpaCalculatorRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   StudyRoomsRoute: StudyRoomsRoute,
   TimetableRoute: TimetableRoute,
   ClubClubIdRoute: ClubClubIdRoute,

@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Portal
+- Library circulation uses authenticated server functions and transactional Postgres RPCs under `src/library/`; why: real student/staff roles and copy-level concurrency must be enforced by the database, not browser state.
 - Club catalogue is /clubs and detail pages are /club/$clubId with tab search state; a single browser-persisted club store owns memberships, registrations and club conversations so a future Messages view can reuse the same conversations without duplicating them.
 - Club chat channels and moderation use pure simulation helpers, with committee eligibility derived from the fictional catalogue and membership; browser checks are not real security and must be replaced with authenticated server checks before online chat is introduced.
 - Discussion search embeds the query and bounded accessible fictional messages with AI Gateway on the server, ranks native-size vectors by cosine similarity, and links back to the original message; the public simulation function never reads database conversations, and must use authenticated membership checks before online chat replaces local data.

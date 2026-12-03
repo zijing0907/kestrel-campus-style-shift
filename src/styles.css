@@ -30,6 +30,9 @@
  */
 
 @theme inline {
+  --color-google: var(--google-background);
+  --color-google-foreground: var(--google-foreground);
+  --color-google-border: var(--google-border);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -79,6 +82,9 @@
 }
 
 :root {
+  --google-background: oklch(1 0 0);
+  --google-foreground: oklch(0.205 0 0);
+  --google-border: oklch(0.551 0 0);
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.129 0.042 264.695);
@@ -120,6 +126,9 @@
 }
 
 .dark {
+  --google-background: oklch(0.21 0 0);
+  --google-foreground: oklch(0.922 0 0);
+  --google-border: oklch(0.621 0 0);
   color-scheme: dark;
   --background: oklch(0.129 0.042 264.695);
   --foreground: oklch(0.984 0.003 247.858);

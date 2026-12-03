@@ -14,16 +14,427 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      library_books: {
+        Row: {
+          author: string
+          category: string
+          created_at: string
+          description: string
+          id: string
+          isbn: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          author: string
+          category: string
+          created_at?: string
+          description?: string
+          id?: string
+          isbn: string
+          title: string
+        }
+        Update: {
+          author?: string
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          isbn?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      library_clock: {
+        Row: {
+          day_offset: number
+          id: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          day_offset?: number
+          id?: boolean
+        }
+        Update: {
+          day_offset?: number
+          id?: boolean
+        }
+        Relationships: []
+      }
+      library_copies: {
+        Row: {
+          book_id: string
+          copy_code: string
+          created_at: string
+          current_borrower: string | null
+          due_date: string | null
+          id: string
+          status: Database["public"]["Enums"]["library_copy_status"]
+        }
+        ComputedFields: never
+        Insert: {
+          book_id: string
+          copy_code: string
+          created_at?: string
+          current_borrower?: string | null
+          due_date?: string | null
+          id?: string
+          status?: Database["public"]["Enums"]["library_copy_status"]
+        }
+        Update: {
+          book_id?: string
+          copy_code?: string
+          created_at?: string
+          current_borrower?: string | null
+          due_date?: string | null
+          id?: string
+          status?: Database["public"]["Enums"]["library_copy_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_copies_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "library_books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "library_copies_current_borrower_fkey"
+            columns: ["current_borrower"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      library_fines: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          kind: Database["public"]["Enums"]["library_fine_kind"]
+          loan_id: string
+          paid_amount: number
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          kind: Database["public"]["Enums"]["library_fine_kind"]
+          loan_id: string
+          paid_amount?: number
+          student_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["library_fine_kind"]
+          loan_id?: string
+          paid_amount?: number
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_fines_loan_id_fkey"
+            columns: ["loan_id"]
+            isOneToOne: false
+            referencedRelation: "library_loans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "library_fines_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      library_holds: {
+        Row: {
+          book_id: string
+          closed_at: string | null
+          copy_id: string | null
+          expires_on: string | null
+          id: string
+          ready_at: string | null
+          requested_at: string
+          status: Database["public"]["Enums"]["library_hold_status"]
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          book_id: string
+          closed_at?: string | null
+          copy_id?: string | null
+          expires_on?: string | null
+          id?: string
+          ready_at?: string | null
+          requested_at?: string
+          status?: Database["public"]["Enums"]["library_hold_status"]
+          student_id: string
+        }
+        Update: {
+          book_id?: string
+          closed_at?: string | null
+          copy_id?: string | null
+          expires_on?: string | null
+          id?: string
+          ready_at?: string | null
+          requested_at?: string
+          status?: Database["public"]["Enums"]["library_hold_status"]
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_holds_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "library_books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "library_holds_copy_id_fkey"
+            columns: ["copy_id"]
+            isOneToOne: false
+            referencedRelation: "library_copies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "library_holds_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      library_loans: {
+        Row: {
+          book_id: string
+          close_reason: string | null
+          closed_at: string | null
+          copy_id: string
+          due_date: string
+          id: string
+          issued_at: string
+          renewals_used: number
+          returned_at: string | null
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          book_id: string
+          close_reason?: string | null
+          closed_at?: string | null
+          copy_id: string
+          due_date: string
+          id?: string
+          issued_at?: string
+          renewals_used?: number
+          returned_at?: string | null
+          student_id: string
+        }
+        Update: {
+          book_id?: string
+          close_reason?: string | null
+          closed_at?: string | null
+          copy_id?: string
+          due_date?: string
+          id?: string
+          issued_at?: string
+          renewals_used?: number
+          returned_at?: string | null
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_loans_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "library_books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "library_loans_copy_id_fkey"
+            columns: ["copy_id"]
+            isOneToOne: false
+            referencedRelation: "library_copies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "library_loans_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      library_payments: {
+        Row: {
+          amount: number
+          fine_id: string
+          id: string
+          paid_at: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          fine_id: string
+          id?: string
+          paid_at?: string
+          student_id: string
+        }
+        Update: {
+          amount?: number
+          fine_id?: string
+          id?: string
+          paid_at?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_payments_fine_id_fkey"
+            columns: ["fine_id"]
+            isOneToOne: false
+            referencedRelation: "library_fines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "library_payments_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          staff_id: string | null
+          student_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          full_name: string
+          id: string
+          staff_id?: string | null
+          student_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          staff_id?: string | null
+          student_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      library_cancel_hold: { Args: { p_hold_id: string }; Returns: Json }
+      library_current_date: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      library_is_blocked: { Args: { _student_id: string }; Returns: boolean }
+      library_issue_loan: {
+        Args: { p_copy_code: string; p_student_number: string }
+        Returns: Json
+      }
+      library_mark_copy: {
+        Args: {
+          p_copy_code: string
+          p_replacement_fee?: number
+          p_status: string
+        }
+        Returns: Json
+      }
+      library_now: { Args: Record<PropertyKey, never>; Returns: string }
+      library_outstanding: { Args: { _student_id: string }; Returns: number }
+      library_pay_fines: { Args: Record<PropertyKey, never>; Returns: Json }
+      library_prepare: { Args: Record<PropertyKey, never>; Returns: string }
+      library_queue_positions: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          hold_id: string
+          queue_position: number
+        }[]
+      }
+      library_renew_loan: { Args: { p_loan_id: string }; Returns: Json }
+      library_require_staff: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      library_reserve: { Args: { p_book_id: string }; Returns: Json }
+      library_return_copy: { Args: { p_copy_code: string }; Returns: Json }
+      library_skip_days: { Args: { p_days: number }; Returns: Json }
+      library_sync_fines: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      library_tick: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "student" | "staff" | "admin"
+      library_copy_status:
+        | "available"
+        | "on_loan"
+        | "on_hold_shelf"
+        | "reference_only"
+        | "lost"
+        | "damaged"
+      library_fine_kind: "overdue" | "replacement"
+      library_hold_status:
+        | "waiting"
+        | "ready"
+        | "collected"
+        | "cancelled"
+        | "expired"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +561,24 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["student", "staff", "admin"],
+      library_copy_status: [
+        "available",
+        "on_loan",
+        "on_hold_shelf",
+        "reference_only",
+        "lost",
+        "damaged",
+      ],
+      library_fine_kind: ["overdue", "replacement"],
+      library_hold_status: [
+        "waiting",
+        "ready",
+        "collected",
+        "cancelled",
+        "expired",
+      ],
+    },
   },
 } as const

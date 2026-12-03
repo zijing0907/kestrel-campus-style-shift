@@ -1,0 +1,3 @@
+REVOKE EXECUTE ON FUNCTION public.handle_new_library_user() FROM public, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.library_current_date(), public.library_now(), public.library_outstanding(uuid), public.library_is_blocked(uuid), public.library_require_staff(), public.library_sync_fines(), public.library_tick() FROM public, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.library_current_date(), public.library_now(), public.library_outstanding(uuid), public.library_is_blocked(uuid), public.library_require_staff(), public.library_sync_fines(), public.library_tick() TO service_role;
