@@ -1,19 +1,14 @@
 // Sample data for a fictional university. Every name, number and link here is made up;
 // links point at example.com so nothing reaches a real service.
 import { SESSIONS } from './timetable';
-import type { Academic, Balance, Course, Day, InboxSummary, Shortcut, Student } from './types';
+import type { Academic, Balance, Course, Day, InboxSummary, Shortcut } from './types';
 
 const app = (path: string) => `https://example.com/kestrel/${path}`;
 
 export const TERM = 'Semester 1, 2026/27';
 
-export const STUDENT: Student = {
-  name: 'Chew Zi Jing',
-  initials: 'CZ',
-  id: '24UEB01176',
-  programme: 'BSc Computer Science',
-  year: 'year 2',
-};
+// Who is signed in comes from their account (see src/hooks/use-account.tsx). The data below
+// (balances, GPA, courses, timetable, advisor) is shared demo data for every student for now.
 
 export const BALANCES: Balance[] = [
   { id: 'meal', label: 'Meal plan', icon: 'dining', amount: 184.5, status: 'credit', note: 'Left this semester' },

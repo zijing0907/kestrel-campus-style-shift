@@ -320,9 +320,11 @@ export type Database = {
           email: string
           full_name: string
           id: string
+          programme: string | null
           staff_id: string | null
           student_id: string | null
           updated_at: string
+          year_of_study: number | null
         }
         ComputedFields: never
         Insert: {
@@ -330,18 +332,22 @@ export type Database = {
           email: string
           full_name: string
           id: string
+          programme?: string | null
           staff_id?: string | null
           student_id?: string | null
           updated_at?: string
+          year_of_study?: number | null
         }
         Update: {
           created_at?: string
           email?: string
           full_name?: string
           id?: string
+          programme?: string | null
           staff_id?: string | null
           student_id?: string | null
           updated_at?: string
+          year_of_study?: number | null
         }
         Relationships: []
       }
@@ -369,6 +375,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_set_user_role: {
+        Args: {
+          p_enabled: boolean
+          p_role: Database["public"]["Enums"]["app_role"]
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      admin_update_profile: {
+        Args: {
+          p_programme: string
+          p_user_id: string
+          p_year_of_study: number
+        }
+        Returns: Json
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -376,6 +398,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_library_staff: { Args: { _user_id: string }; Returns: boolean }
       library_cancel_hold: { Args: { p_hold_id: string }; Returns: Json }
       library_current_date: {
         Args: Record<PropertyKey, never>
@@ -418,9 +441,11 @@ export type Database = {
         Returns: undefined
       }
       library_tick: { Args: Record<PropertyKey, never>; Returns: undefined }
+      next_staff_id: { Args: Record<PropertyKey, never>; Returns: string }
+      next_student_id: { Args: { _faculty?: string }; Returns: string }
     }
     Enums: {
-      app_role: "student" | "staff" | "admin"
+      app_role: "student" | "library_staff" | "admin" | "finance_staff"
       library_copy_status:
         | "available"
         | "on_loan"
@@ -562,7 +587,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["student", "staff", "admin"],
+      app_role: ["student", "library_staff", "admin", "finance_staff"],
       library_copy_status: [
         "available",
         "on_loan",

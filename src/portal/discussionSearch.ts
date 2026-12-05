@@ -14,7 +14,7 @@ export const discussionSearchSchema = z.object({
 export type SearchMessage = z.infer<typeof searchMessageSchema>;
 export type DiscussionMatch = SearchMessage & { score: number };
 
-// Fictional, browser-local membership only; not an online authorization boundary.
+// Fictional, browser-local membership; committee access follows the signed-in Student ID.
 export function searchCandidates(state: ClubsState): SearchMessage[] {
   const candidates: SearchMessage[] = [];
   let characters = 0;
@@ -29,8 +29,9 @@ export function searchCandidates(state: ClubsState): SearchMessage[] {
   }
   return candidates;
 }
-export function accessibleSearchMessages(joined: string[], messages: SearchMessage[]): SearchMessage[] {
-  const state: ClubsState = { joined, registrations: [], messages: [] };
+/** Keeps only messages the caller may read: joined clubs, and committee channels where their Student ID holds a seat. */
+export function accessibleSearchMessages(joined: string[], messages: SearchMessage[], studentId: string | null): SearchMessage[] {
+  const state: ClubsState = { me: { id: "caller", name: "", studentId }, joined, registrations: [], messages: [] };
   return messages.filter((m) => canReadChannel(state, m.clubId, m.channel));
 }
 export function discussionInput(message: SearchMessage): string {

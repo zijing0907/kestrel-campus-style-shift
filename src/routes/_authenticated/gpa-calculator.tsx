@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GpaCalculatorPage } from "@/portal/GpaCalculatorPage";
 
-export const Route = createFileRoute("/gpa-calculator")({
+export const Route = createFileRoute("/_authenticated/gpa-calculator")({
   head: () => ({
     meta: [
       { title: "UTAR GPA & CGPA Calculator — My Kestrel" },

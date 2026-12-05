@@ -103,6 +103,13 @@ function mapProfile(row: ProfileRow): LibraryProfile {
   };
 }
 
+/** Whether a user holds a role. The database answers, so every role a user holds is considered. */
+async function hasRole(supabase: Client, userId: string, role: LibraryRole): Promise<boolean> {
+  const result = await supabase.rpc("has_role", { _user_id: userId, _role: role });
+  fail(result.error);
+  return result.data === true;
+}
+
 async function readSession(supabase: Client, userId: string): Promise<LibrarySession> {
   const [dateResult, profileResult, roleResult] = await Promise.all([
     supabase.rpc("library_prepare"),
@@ -112,18 +119,27 @@ async function readSession(supabase: Client, userId: string): Promise<LibrarySes
   fail(dateResult.error);
   fail(profileResult.error);
   fail(roleResult.error);
-  if (!dateResult.data || !profileResult.data || !roleResult.data?.[0])
+  const roles = (roleResult.data ?? []).map((row) => row.role as LibraryRole);
+  if (!dateResult.data || !profileResult.data || roles.length === 0)
     throw new Error("Your library profile is not ready yet.");
   return {
     profile: mapProfile(profileResult.data),
-    role: roleResult.data[0].role as LibraryRole,
+    roles,
     currentDate: dateResult.data,
   };
 }
 
-function assertStaff(session: LibrarySession): void {
-  if (session.role !== "staff" && session.role !== "admin")
-    throw new Error("Library staff access is required.");
+/** Library counter tools are for library staff and admins. Finance staff are not included. */
+async function assertStaff(supabase: Client, userId: string): Promise<void> {
+  const [libraryStaff, admin] = await Promise.all([
+    hasRole(supabase, userId, "library_staff"),
+    hasRole(supabase, userId, "admin"),
+  ]);
+  if (!libraryStaff && !admin) throw new Error("Library staff access is required.");
+}
+
+async function assertStudent(supabase: Client, userId: string): Promise<void> {
+  if (!(await hasRole(supabase, userId, "student"))) throw new Error("A student account is required.");
 }
 
 async function loadBooks(supabase: Client): Promise<LibraryBook[]> {
@@ -348,8 +364,8 @@ export const getLibrarySession = createServerFn({ method: "POST" })
 export const getStudentLibrary = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<StudentLibraryData> => {
+    await assertStudent(context.supabase, context.userId);
     const session = await readSession(context.supabase, context.userId);
-    if (session.role !== "student") throw new Error("A student account is required.");
     const [books, records] = await Promise.all([
       loadBooks(context.supabase),
       loadStudentRecords(context.supabase, context.userId, session.currentDate),
@@ -365,8 +381,8 @@ export const getStudentLibrary = createServerFn({ method: "POST" })
 export const getStaffLibrary = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<StaffLibraryData> => {
+    await assertStaff(context.supabase, context.userId);
     const session = await readSession(context.supabase, context.userId);
-    assertStaff(session);
     const [books, activity] = await Promise.all([
       loadBooks(context.supabase),
       loadStaffActivity(context.supabase, session.currentDate),
@@ -387,8 +403,8 @@ export const lookupLibraryStudent = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }): Promise<StaffStudentData> => {
+    await assertStaff(context.supabase, context.userId);
     const session = await readSession(context.supabase, context.userId);
-    assertStaff(session);
     const profileResult = await context.supabase
       .from("profiles")
       .select("*")
@@ -522,7 +538,8 @@ export const updateLibraryProfile = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const result = await context.supabase
       .from("profiles")
-      .update({ full_name: data.fullName, updated_at: new Date().toISOString() })
+      // Students may change only their full name; the database refuses any other column.
+      .update({ full_name: data.fullName })
       .eq("id", context.userId);
     fail(result.error);
     return { success: true, fullName: data.fullName };

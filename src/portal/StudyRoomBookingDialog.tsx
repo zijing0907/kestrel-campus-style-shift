@@ -7,12 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { STUDENT } from "./mock";
+import { useBooker } from "./useStudyBookings";
 import { campusNow } from "./timetable";
 import {
   ADVANCE_BOOKING_DAYS,
   ALL_TIME_SLOTS,
-  DEFAULT_STUDENT_EMAIL,
   slotHasStarted,
   slotsForDuration,
   formatDateKey,
@@ -54,6 +53,7 @@ type Props = {
 };
 
 export function StudyRoomBookingDialog({ room, bookings, now, onClose, onConfirm }: Props) {
+  const booker = useBooker();
   const today = startOfDay(now);
   const todayKey = formatDateKey(today);
   const maxDate = addDays(today, ADVANCE_BOOKING_DAYS);
@@ -63,7 +63,8 @@ export function StudyRoomBookingDialog({ room, bookings, now, onClose, onConfirm
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [duration, setDuration] = useState<SlotDuration>(60);
   const [slotId, setSlotId] = useState<string>("");
-  const [bookerEmail, setBookerEmail] = useState<string>(DEFAULT_STUDENT_EMAIL);
+  // The booker email always comes from the signed-in profile; it cannot be typed in.
+  const bookerEmail = booker.email;
   const [partners, setPartners] = useState<GroupMember[]>([]);
   const [error, setError] = useState<string>("");
   const [invalidIndices, setInvalidIndices] = useState<number[]>([]);
@@ -72,8 +73,8 @@ export function StudyRoomBookingDialog({ room, bookings, now, onClose, onConfirm
   const slots = useMemo(() => slotsForDuration(duration), [duration]);
   // One slot per day: days you already booked (including ones removed from history) can't be picked.
   const ownBookedDates = useMemo(
-    () => new Set(bookings.filter((b) => b.bookedBy === STUDENT.id).map((b) => b.date)),
-    [bookings],
+    () => new Set(bookings.filter((b) => b.bookedBy === booker.id).map((b) => b.date)),
+    [bookings, booker.id],
   );
   const dateAlreadyBooked = ownBookedDates.has(dateKey);
 
@@ -82,7 +83,7 @@ export function StudyRoomBookingDialog({ room, bookings, now, onClose, onConfirm
     const current = campusNow();
     const start = startOfDay(current);
     const bookedDates = new Set(
-      bookings.filter((b) => b.bookedBy === STUDENT.id).map((b) => b.date),
+      bookings.filter((b) => b.bookedBy === booker.id).map((b) => b.date),
     );
     const openSlot = (key: string) =>
       slotsForDuration(60).find(
@@ -103,7 +104,6 @@ export function StudyRoomBookingDialog({ room, bookings, now, onClose, onConfirm
     setSelectedDate(initialDate);
     setDuration(60);
     setSlotId(firstOpen?.id ?? "");
-    setBookerEmail(DEFAULT_STUDENT_EMAIL);
     setPartners(
       room.kind === "group"
         ? Array.from({ length: room.minCapacity - 1 }, () => ({ name: "", studentId: "" }))
@@ -111,7 +111,7 @@ export function StudyRoomBookingDialog({ room, bookings, now, onClose, onConfirm
     );
     setError("");
     setInvalidIndices([]);
-  }, [room, bookings]);
+  }, [room, bookings, booker.id]);
 
   useEffect(() => {
     if (!room) return;
@@ -142,6 +142,7 @@ export function StudyRoomBookingDialog({ room, bookings, now, onClose, onConfirm
       existingBookings: bookings,
       today,
       now: campusNow(),
+      bookerId: booker.id,
     });
     if (!result.ok) {
       setError(result.error);
@@ -154,8 +155,8 @@ export function StudyRoomBookingDialog({ room, bookings, now, onClose, onConfirm
       date: dateKey,
       slotId,
       durationMinutes: duration,
-      bookedBy: STUDENT.id,
-      bookerName: STUDENT.name,
+      bookedBy: booker.id,
+      bookerName: booker.name,
       bookerEmail: result.bookerEmail,
       partners: result.partners,
       status: "upcoming",
@@ -175,17 +176,17 @@ export function StudyRoomBookingDialog({ room, bookings, now, onClose, onConfirm
 
         <form onSubmit={handleSubmit} className="space-y-5 pt-2" noValidate>
           <div className="space-y-1.5">
-            <Label htmlFor="booker-email">UTAR email address</Label>
+            <Label htmlFor="booker-email">Campus email address</Label>
             <Input
               id="booker-email"
               type="email"
               value={bookerEmail}
-              onChange={(e) => {
-                setBookerEmail(e.target.value);
-                if (error) setError("");
-              }}
-              placeholder="yourname@1utar.my"
+              readOnly
+              aria-describedby="booker-email-note"
             />
+            <p id="booker-email-note" className="text-xs text-muted-foreground">
+              Taken from your Kestrel Campus profile.
+            </p>
           </div>
 
           <div className="space-y-1.5">
@@ -317,8 +318,8 @@ export function StudyRoomBookingDialog({ room, bookings, now, onClose, onConfirm
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Member 1 (Lead): <strong className="text-foreground">{STUDENT.name}</strong> ·{" "}
-                <strong className="text-foreground">{STUDENT.id}</strong>. Enter full name and UTAR ID
+                Member 1 (Lead): <strong className="text-foreground">{booker.name}</strong> ·{" "}
+                <strong className="text-foreground">{booker.id}</strong>. Enter full name and UTAR ID
                 (7 digits e.g. 2401176 or faculty code e.g. 24UEB01176) for each partner.
               </p>
               <div className="space-y-2">

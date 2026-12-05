@@ -1,4 +1,8 @@
-export type CommitteeMember = { name: string; position: string; course: string };
+import { LEGACY_OWNER_STUDENT_ID } from "@/lib/account";
+// A committee seat held by a real portal account is linked by Student ID, never by name.
+export type CommitteeMember = { name: string; position: string; course: string; studentId?: string };
+/** The signed-in person as the clubs see them. */
+export type ClubMember = { id: string; name: string; studentId: string | null };
 export type Club = {
   id: string; name: string; shortName: string; category: string; faculty: string;
   description: string; members: number; location: string; committee: CommitteeMember[];
@@ -10,28 +14,38 @@ export type Activity = { id: string; title: string; date: string; time: string; 
 export type Announcement = { id: string; title: string; body: string; date: string; author: string };
 export type CreatedActivity = Activity & { clubId: string };
 export type CreatedAnnouncement = Announcement & { clubId: string };
-const committee = (chair: string, vice: string, auditor = "Oliver Yap"): CommitteeMember[] => [
+const committee = (chair: string, vice: string, auditor: Pick<CommitteeMember, "name" | "studentId"> = { name: "Oliver Yap" }): CommitteeMember[] => [
   { name: chair, position: "Chairperson", course: "Software Engineering" },
   { name: vice, position: "Vice Chairperson", course: "Computer Science" },
   { name: "Emma Wong", position: "Secretary", course: "Business Administration" },
   { name: "Daniel Lim", position: "Treasurer", course: "Finance" },
   { name: "Aisha Rahman", position: "Committee Member", course: "Engineering" },
-  { name: auditor, position: "Auditor", course: "Software Engineering" },
+  { ...auditor, position: "Auditor", course: "Software Engineering" },
 ];
 export const CLUBS: Club[] = [
-  { id: "mbot", name: "MBOT Student Chapter", shortName: "MBOT", category: "Technology", faculty: "Engineering & Science", members: 86, location: "Kestrel Bay Campus", description: "A community for curious technologists. Build practical skills through robotics, industry conversations and hands-on projects.", committee: committee("Alex Tan", "Chloe Lee", "Zi Jing Chew"), activities: [{ id: "mbot-robot", title: "Build your first robot", date: "12 Dec 2026", time: "10:00–12:00", venue: "Innovation Lab, Block C", capacity: 20, registered: 15 }, { id: "mbot-career", title: "Meet a professional technologist", date: "18 Dec 2026", time: "14:00–15:30", venue: "Lecture Hall B2", capacity: 60, registered: 41 }], announcements: [{ id: "mbot-welcome", title: "Welcome to the chapter", body: "Our December workshops are open for registration. Bring your curiosity; all equipment will be provided.", date: "2 Dec 2026", author: "Alex Tan · Chairperson" }] },
+  { id: "mbot", name: "MBOT Student Chapter", shortName: "MBOT", category: "Technology", faculty: "Engineering & Science", members: 86, location: "Kestrel Bay Campus", description: "A community for curious technologists. Build practical skills through robotics, industry conversations and hands-on projects.", committee: committee("Alex Tan", "Chloe Lee", { name: "Chew Zi Jing", studentId: LEGACY_OWNER_STUDENT_ID }), activities: [{ id: "mbot-robot", title: "Build your first robot", date: "12 Dec 2026", time: "10:00–12:00", venue: "Innovation Lab, Block C", capacity: 20, registered: 15 }, { id: "mbot-career", title: "Meet a professional technologist", date: "18 Dec 2026", time: "14:00–15:30", venue: "Lecture Hall B2", capacity: 60, registered: 41 }], announcements: [{ id: "mbot-welcome", title: "Welcome to the chapter", body: "Our December workshops are open for registration. Bring your curiosity; all equipment will be provided.", date: "2 Dec 2026", author: "Alex Tan · Chairperson" }] },
   { id: "engineering", name: "Engineering Society", shortName: "Engineering", category: "Engineering", faculty: "Engineering & Science", members: 124, location: "Kestrel Bay Campus", description: "Turn ideas into working prototypes with design challenges, maker sessions and student-led engineering projects.", committee: committee("Ryan Goh", "Nadia Aziz"), activities: [{ id: "eng-bridge", title: "Mini bridge design challenge", date: "14 Dec 2026", time: "13:00–16:00", venue: "Engineering Workshop", capacity: 30, registered: 22 }], announcements: [{ id: "eng-team", title: "Calling all bridge builders", body: "Teams of three are welcome at our design challenge. First-year students and beginners are encouraged to join.", date: "1 Dec 2026", author: "Ryan Goh · Chairperson" }] },
   { id: "finance", name: "Finance Society", shortName: "Finance", category: "Business", faculty: "Business & Finance", members: 72, location: "Kestrel Bay Campus", description: "Explore financial literacy, investment case studies and career pathways with a friendly community of students.", committee: committee("Grace Chan", "Adam Low"), activities: [{ id: "fin-case", title: "Student investment case night", date: "15 Dec 2026", time: "17:00–19:00", venue: "Seminar Room A1", capacity: 40, registered: 27 }], announcements: [{ id: "fin-welcome", title: "Case night registrations are open", body: "No investing experience is needed. Join us for a fictional company case study and a team presentation.", date: "2 Dec 2026", author: "Grace Chan · Chairperson" }] },
   { id: "design", name: "Graphic Design and Multimedia Society", shortName: "Design & Multimedia", category: "Creative", faculty: "Creative Arts", members: 98, location: "Kestrel Bay Campus", description: "Make things that tell a story. Share illustration, motion graphics and digital design through creative workshops and exhibitions.", committee: committee("Sophie Ng", "Isaac Teo"), activities: [{ id: "design-poster", title: "Campus poster jam", date: "16 Dec 2026", time: "15:00–17:00", venue: "Creative Studio D2", capacity: 25, registered: 19 }], announcements: [{ id: "design-welcome", title: "Bring your ideas to the poster jam", body: "Sketchbooks and digital tools are both welcome. We will share our work in a small student exhibition.", date: "30 Nov 2026", author: "Sophie Ng · Chairperson" }] },
 ];
 export type ChatChannel = "members" | "committee";
-export type ClubMessage = { id: string; clubId: string; author: string; role: string; text: string; date: string; channel?: ChatChannel; pinned?: boolean; replyTo?: string; removed?: { by: string; date: string } };
+export type ClubMessage = { id: string; clubId: string; author: string; authorId?: string; role: string; text: string; date: string; channel?: ChatChannel; pinned?: boolean; replyTo?: string; removed?: { by: string; date: string } };
 export const REPORT_REASONS = ["Harassment or bullying", "Hate or discrimination", "Threats or violence", "Sexual or explicit content", "Spam or scams", "Academic dishonesty", "Something else"] as const;
 export type ReportReason = typeof REPORT_REASONS[number];
 export const REPORT_DETAILS_MAX = 500;
-export type MessageReport = { id: string; clubId: string; messageId: string; reporter: string; reason: ReportReason; details: string; date: string; status: "open" | "removed" | "dismissed"; reviewedBy?: string; reviewedAt?: string };
-export type ClubsState = { joined: string[]; registrations: string[]; messages: ClubMessage[]; lockedChannels?: string[]; reports?: MessageReport[]; createdActivities?: CreatedActivity[]; createdAnnouncements?: CreatedAnnouncement[] };
-export const STUDENT_NAME = "Zi Jing Chew";
+export type MessageReport = { id: string; clubId: string; messageId: string; reporter: string; reporterId?: string; reason: ReportReason; details: string; date: string; status: "open" | "removed" | "dismissed"; reviewedBy?: string; reviewedAt?: string };
+// `me` is the signed-in person; it is set from their account on every load, never trusted from saved data.
+export type ClubsState = { me?: ClubMember; joined: string[]; registrations: string[]; messages: ClubMessage[]; lockedChannels?: string[]; reports?: MessageReport[]; createdActivities?: CreatedActivity[]; createdAnnouncements?: CreatedAnnouncement[] };
+// How the legacy owner's own posts were signed before accounts existed.
+const LEGACY_AUTHOR_NAME = "Zi Jing Chew";
+export const withMember = (state: ClubsState, me: ClubMember): ClubsState => ({ ...state, me });
+const isLegacyMember = (me: ClubMember) => me.studentId === LEGACY_OWNER_STUDENT_ID;
+/** Whether the signed-in person wrote a message. */
+export function isOwnMessage(state: ClubsState, message: ClubMessage): boolean {
+  const me = state.me;
+  if (!me) return false;
+  return message.authorId ? message.authorId === me.id : isLegacyMember(me) && message.author === LEGACY_AUTHOR_NAME;
+}
 export const COMMITTEE_MESSAGES: ClubMessage[] = CLUBS.map((club) => ({ id: `${club.id}-committee-hello`, clubId: club.id, channel: "committee", author: club.committee[0]?.name ?? "Club Committee", role: "Chairperson", text: "Committee meeting: please review the workshop schedule and budget before our next meeting.", date: "2026-12-02T07:00:00Z" }));
 // Fictional sample conversations on 2 Dec 2026 (UTC times; shown in Malaysia time).
 const sample = (clubId: string, n: number, time: string, author: string, role: string, text: string, channel: ChatChannel = "members"): ClubMessage => ({ id: `${clubId}-${channel === "committee" ? "committee" : "chat"}-${n}`, clubId, channel, author, role, text, date: `2026-12-02T${time}:00Z` });
@@ -68,7 +82,7 @@ export const SAMPLE_MESSAGES: ClubMessage[] = [
   sample("design", 6, "07:20", "Aisha Rahman", "Committee Member", "Finished posters will be displayed in the Block D foyer for a week after the jam."),
 ];
 export const SAMPLE_REPORTS: MessageReport[] = [{ id: "mbot-report-1", clubId: "mbot", messageId: "mbot-chat-5", reporter: "Hannah Lee", reason: "Academic dishonesty", details: "Offering to sell assignment answers to members.", date: "2026-12-02T07:05:00Z", status: "open" }];
-export const CLUB_STORAGE = "kestrel-clubs-v1";
+export const CLUB_STORAGE = "clubs-v1";
 export const INITIAL_CLUBS_STATE: ClubsState = {
   joined: ["mbot"], registrations: [], lockedChannels: [], reports: SAMPLE_REPORTS,
   messages: [...CLUBS.map((club) => ({ id: `${club.id}-hello`, clubId: club.id, author: club.committee[0]?.name ?? "Club Committee", role: "Chairperson", text: `Welcome to ${club.name}! Say hello and share your ideas for our next activity.`, date: "2026-12-02T06:00:00Z" })), ...COMMITTEE_MESSAGES, ...SAMPLE_MESSAGES],
@@ -169,9 +183,9 @@ export function createActivity(state: ClubsState, clubId: string, input: NewActi
   return { ...state, createdActivities: [...(state.createdActivities ?? []), activity] };
 }
 export function postAnnouncement(state: ClubsState, clubId: string, title: string, body: string, id: string, date: Date): ClubsState {
-  const position = committeePosition(clubId);
-  if (!canModerate(state, clubId) || !position || !title.trim() || !body.trim()) return state;
-  const announcement: CreatedAnnouncement = { id, clubId, title: title.trim(), body: body.trim(), author: `${STUDENT_NAME} · ${position}`, date: date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kuala_Lumpur" }) };
+  const position = committeePosition(state, clubId);
+  if (!state.me || !canModerate(state, clubId) || !position || !title.trim() || !body.trim()) return state;
+  const announcement: CreatedAnnouncement = { id, clubId, title: title.trim(), body: body.trim(), author: `${state.me.name} · ${position}`, date: date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kuala_Lumpur" }) };
   return { ...state, createdAnnouncements: [...(state.createdAnnouncements ?? []), announcement] };
 }
 export function registerActivity(state: ClubsState, clubId: string, activityId: string): ClubsState {
@@ -179,11 +193,13 @@ export function registerActivity(state: ClubsState, clubId: string, activityId: 
   if (!state.joined.includes(clubId) || !activity || isFull(state, activity)) return state;
   return { ...state, registrations: state.registrations.includes(activityId) ? state.registrations.filter((id) => id !== activityId) : [...state.registrations, activityId] };
 }
-export function committeePosition(clubId: string): string | undefined {
-  return CLUBS.find((club) => club.id === clubId)?.committee.find((member) => member.name === STUDENT_NAME)?.position;
+export function committeePosition(state: ClubsState, clubId: string): string | undefined {
+  const studentId = state.me?.studentId;
+  if (!studentId) return undefined;
+  return CLUBS.find((club) => club.id === clubId)?.committee.find((member) => member.studentId === studentId)?.position;
 }
 export function canModerate(state: ClubsState, clubId: string): boolean {
-  return state.joined.includes(clubId) && Boolean(committeePosition(clubId));
+  return state.joined.includes(clubId) && Boolean(committeePosition(state, clubId));
 }
 export function canReadChannel(state: ClubsState, clubId: string, channel: ChatChannel): boolean {
   return CLUBS.some((club) => club.id === clubId) && state.joined.includes(clubId) && (channel === "members" || canModerate(state, clubId));
@@ -195,31 +211,36 @@ export function visibleMessages(state: ClubsState, clubId: string, channel: Chat
   return canReadChannel(state, clubId, channel) ? state.messages.filter((m) => m.clubId === clubId && (m.channel ?? "members") === channel).sort((a, b) => a.date.localeCompare(b.date)) : [];
 }
 export function postMessage(state: ClubsState, clubId: string, text: string, id: string, date: string, channel: ChatChannel = "members", replyTo?: string): ClubsState {
-  if (!canReadChannel(state, clubId, channel) || channelLocked(state, clubId, channel) || !text.trim()) return state;
+  const me = state.me;
+  if (!me || !canReadChannel(state, clubId, channel) || channelLocked(state, clubId, channel) || !text.trim()) return state;
   const quoted = replyTo && state.messages.some((m) => m.id === replyTo && m.clubId === clubId && (m.channel ?? "members") === channel && !m.removed) ? replyTo : undefined;
-  return { ...state, messages: [...state.messages, { id, clubId, channel, author: STUDENT_NAME, role: committeePosition(clubId) ?? "Member", text: text.trim(), date, ...(quoted ? { replyTo: quoted } : {}) }] };
+  return { ...state, messages: [...state.messages, { id, clubId, channel, author: me.name, authorId: me.id, role: committeePosition(state, clubId) ?? "Member", text: text.trim(), date, ...(quoted ? { replyTo: quoted } : {}) }] };
 }
 export function moderateMessage(state: ClubsState, clubId: string, messageId: string, action: "pin" | "remove", date: string): ClubsState {
   const message = state.messages.find((m) => m.id === messageId && m.clubId === clubId);
-  if (!canModerate(state, clubId) || !message || message.removed) return state;
-  const messages = state.messages.map((m) => m.id !== messageId ? m : action === "pin" ? { ...m, pinned: !m.pinned } : { ...m, text: "", pinned: false, removed: { by: STUDENT_NAME, date } });
+  const me = state.me;
+  if (!me || !canModerate(state, clubId) || !message || message.removed) return state;
+  const messages = state.messages.map((m) => m.id !== messageId ? m : action === "pin" ? { ...m, pinned: !m.pinned } : { ...m, text: "", pinned: false, removed: { by: me.name, date } });
   return action === "pin" ? { ...state, messages } : { ...state, messages, reports: closeReports(state, clubId, messageId, "removed", date) };
 }
 function closeReports(state: ClubsState, clubId: string, messageId: string, status: "removed" | "dismissed", date: string): MessageReport[] {
-  return (state.reports ?? []).map((r) => r.clubId === clubId && r.messageId === messageId && r.status === "open" ? { ...r, status, reviewedBy: STUDENT_NAME, reviewedAt: date } : r);
+  return (state.reports ?? []).map((r) => r.clubId === clubId && r.messageId === messageId && r.status === "open" ? { ...r, status, reviewedBy: state.me?.name ?? "Committee", reviewedAt: date } : r);
 }
 export function hasReported(state: ClubsState, clubId: string, messageId: string): boolean {
-  return (state.reports ?? []).some((r) => r.clubId === clubId && r.messageId === messageId && r.reporter === STUDENT_NAME);
+  const me = state.me;
+  if (!me) return false;
+  return (state.reports ?? []).some((r) => r.clubId === clubId && r.messageId === messageId && (r.reporterId ? r.reporterId === me.id : isLegacyMember(me) && r.reporter === LEGACY_AUTHOR_NAME));
 }
 // Any member who can read a message may report it once, except their own messages and removed ones.
 export function canReport(state: ClubsState, clubId: string, messageId: string): boolean {
   const message = state.messages.find((m) => m.id === messageId && m.clubId === clubId);
-  return Boolean(message && !message.removed && message.author !== STUDENT_NAME && canReadChannel(state, clubId, message.channel ?? "members") && !hasReported(state, clubId, messageId));
+  return Boolean(message && !message.removed && state.me && !isOwnMessage(state, message) && canReadChannel(state, clubId, message.channel ?? "members") && !hasReported(state, clubId, messageId));
 }
 export function reportMessage(state: ClubsState, clubId: string, messageId: string, reason: string, details: string, id: string, date: string): ClubsState {
   const note = details.trim().slice(0, REPORT_DETAILS_MAX);
-  if (!canReport(state, clubId, messageId) || !REPORT_REASONS.includes(reason as ReportReason) || (reason === "Something else" && !note)) return state;
-  return { ...state, reports: [...(state.reports ?? []), { id, clubId, messageId, reporter: STUDENT_NAME, reason: reason as ReportReason, details: note, date, status: "open" }] };
+  const me = state.me;
+  if (!me || !canReport(state, clubId, messageId) || !REPORT_REASONS.includes(reason as ReportReason) || (reason === "Something else" && !note)) return state;
+  return { ...state, reports: [...(state.reports ?? []), { id, clubId, messageId, reporter: me.name, reporterId: me.id, reason: reason as ReportReason, details: note, date, status: "open" }] };
 }
 export type ReportedMessage = { message: ClubMessage; reports: MessageReport[] };
 // Open reports for one channel, grouped by message; committee members only.

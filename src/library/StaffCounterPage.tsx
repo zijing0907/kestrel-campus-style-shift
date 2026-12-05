@@ -33,6 +33,7 @@ import {
   returnLibraryCopy,
   skipLibraryDays,
 } from "./library.functions";
+import { canUseLibraryCounter, hasRole } from "@/lib/account";
 import type { LibrarySession, StaffLibraryData, StaffStudentData } from "./types";
 import {
   AccountBadge,
@@ -40,6 +41,7 @@ import {
   EmptyLibrary,
   LibraryError,
   LibraryLoading,
+  LibraryNoAccess,
   LibraryShell,
   formatDate,
   formatDateTime,
@@ -60,7 +62,16 @@ export function StaffCounterPage() {
   if (sessionQuery.isLoading) return <LibraryLoading />;
   if (sessionQuery.isError || !sessionQuery.data)
     return <LibraryError retry={() => sessionQuery.refetch()} />;
-  if (sessionQuery.data.role === "student") return <Navigate to="/library" replace />;
+  // Library staff and admins only; a finance_staff role alone never opens the counter.
+  if (!canUseLibraryCounter(sessionQuery.data.roles)) {
+    if (hasRole(sessionQuery.data.roles, "student")) return <Navigate to="/library" replace />;
+    return (
+      <LibraryNoAccess
+        title="Library staff only"
+        detail="The library counter is for library staff and administrators. Your account does not have access."
+      />
+    );
+  }
   return <StaffCounter session={sessionQuery.data} />;
 }
 
@@ -166,7 +177,7 @@ function Counter({
   return (
     <>
       <StaffTitle
-        eyebrow={data.role === "admin" ? "Administrator access" : "Library staff"}
+        eyebrow={hasRole(data.roles, "admin") ? "Administrator access" : "Library staff"}
         title="Circulation counter"
         detail="Record physical loans and returns. Students cannot change these records."
         action={<AccountBadge status="Active" />}
@@ -328,7 +339,7 @@ function IssueForm({
   pending: string;
   onSubmit: (studentId: string, copyCode: string) => Promise<void>;
 }) {
-  const [studentId, setStudentId] = useState("KS100241");
+  const [studentId, setStudentId] = useState("");
   const [copyCode, setCopyCode] = useState("KB-DB-002");
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -341,6 +352,7 @@ function IssueForm({
           <Label htmlFor="issueStudent">Student ID</Label>
           <Input
             id="issueStudent"
+            placeholder="e.g. 24UEB01176"
             value={studentId}
             onChange={(e) => setStudentId(e.target.value)}
             required
@@ -502,7 +514,7 @@ function DateControl({
 
 function StudentLookup() {
   const lookup = useServerFn(lookupLibraryStudent);
-  const [studentId, setStudentId] = useState("KS100241");
+  const [studentId, setStudentId] = useState("");
   const [result, setResult] = useState<StaffStudentData | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -533,7 +545,7 @@ function StudentLookup() {
             className="pl-9"
             value={studentId}
             onChange={(e) => setStudentId(e.target.value)}
-            placeholder="e.g. KS100241"
+            placeholder="e.g. 24UEB01176"
             required
           />
         </div>

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CLUBS, INITIAL_CLUBS_STATE, SAMPLE_REPORTS, canModerate, canReport, channelLocked, hasReported, membership, moderateMessage, postMessage, registerActivity, reportMessage, reportsToReview, restoreClubsState, reviewReports, toggleChannelLock, visibleMessages } from "../portal/clubs";
+import { CLUBS, INITIAL_CLUBS_STATE as FRESH_STATE, SAMPLE_REPORTS, committeePosition, withMember, canModerate, canReport, channelLocked, hasReported, membership, moderateMessage, postMessage, registerActivity, reportMessage, reportsToReview, restoreClubsState, reviewReports, toggleChannelLock, visibleMessages } from "../portal/clubs";
+
+// Chew Zi Jing signed in: the MBOT Auditor seat is linked to Student ID 24UEB01176.
+const CHEW = { id: "user-chew", name: "Chew Zi Jing", studentId: "24UEB01176" };
+const INITIAL_CLUBS_STATE = withMember(FRESH_STATE, CHEW);
 
 describe("club simulation", () => {
   it("includes the four agreed example societies and important committee positions", () => {
@@ -21,7 +25,7 @@ describe("club simulation", () => {
   });
   it("posts member messages only to the selected club and ignores blank messages", () => {
     const posted = postMessage(INITIAL_CLUBS_STATE, "mbot", " Hello team! ", "new", "2026-12-02T08:00:00Z");
-    expect(posted.messages.at(-1)).toMatchObject({ clubId: "mbot", text: "Hello team!", author: "Zi Jing Chew", role: "Auditor" });
+    expect(posted.messages.at(-1)).toMatchObject({ clubId: "mbot", text: "Hello team!", author: "Chew Zi Jing", authorId: "user-chew", role: "Auditor" });
     expect(postMessage(INITIAL_CLUBS_STATE, "finance", "Hello", "new", "today")).toBe(INITIAL_CLUBS_STATE);
     expect(postMessage(INITIAL_CLUBS_STATE, "mbot", " ", "new", "today")).toBe(INITIAL_CLUBS_STATE);
   });
@@ -49,7 +53,7 @@ describe("club simulation", () => {
   });
   it("removes message contents and preserves a moderation record", () => {
     const removed = moderateMessage(INITIAL_CLUBS_STATE, "mbot", "mbot-hello", "remove", "2026-12-02T08:00:00Z");
-    expect(removed.messages.find((m) => m.id === "mbot-hello")).toMatchObject({ text: "", pinned: false, removed: { by: "Zi Jing Chew", date: "2026-12-02T08:00:00Z" } });
+    expect(removed.messages.find((m) => m.id === "mbot-hello")).toMatchObject({ text: "", pinned: false, removed: { by: "Chew Zi Jing", date: "2026-12-02T08:00:00Z" } });
     expect(moderateMessage(removed, "mbot", "mbot-hello", "pin", "today")).toBe(removed);
   });
   it("denies ordinary member moderation and cross-club message removal", () => {
@@ -107,7 +111,7 @@ describe("reporting club messages", () => {
   const finance = membership(INITIAL_CLUBS_STATE, "finance", true);
   it("lets a member report someone else's message once with a reason", () => {
     const reported = reportMessage(finance, "finance", "finance-chat-3", "Spam or scams", "  Keeps posting links  ", "r1", "2026-12-02T08:00:00Z");
-    expect(reported.reports?.at(-1)).toMatchObject({ id: "r1", clubId: "finance", messageId: "finance-chat-3", reporter: "Zi Jing Chew", reason: "Spam or scams", details: "Keeps posting links", status: "open" });
+    expect(reported.reports?.at(-1)).toMatchObject({ id: "r1", clubId: "finance", messageId: "finance-chat-3", reporter: "Chew Zi Jing", reporterId: "user-chew", reason: "Spam or scams", details: "Keeps posting links", status: "open" });
     expect(hasReported(reported, "finance", "finance-chat-3")).toBe(true);
     expect(canReport(reported, "finance", "finance-chat-3")).toBe(false);
     expect(reportMessage(reported, "finance", "finance-chat-3", "Spam or scams", "", "r2", "today")).toBe(reported);
@@ -133,8 +137,8 @@ describe("reporting club messages", () => {
   });
   it("lets the committee remove a reported message and closes its reports", () => {
     const reviewed = reviewReports(INITIAL_CLUBS_STATE, "mbot", "mbot-chat-5", "remove", "2026-12-02T08:00:00Z");
-    expect(reviewed.messages.find((m) => m.id === "mbot-chat-5")).toMatchObject({ text: "", removed: { by: "Zi Jing Chew" } });
-    expect(reviewed.reports?.find((r) => r.messageId === "mbot-chat-5")).toMatchObject({ status: "removed", reviewedBy: "Zi Jing Chew", reviewedAt: "2026-12-02T08:00:00Z" });
+    expect(reviewed.messages.find((m) => m.id === "mbot-chat-5")).toMatchObject({ text: "", removed: { by: "Chew Zi Jing" } });
+    expect(reviewed.reports?.find((r) => r.messageId === "mbot-chat-5")).toMatchObject({ status: "removed", reviewedBy: "Chew Zi Jing", reviewedAt: "2026-12-02T08:00:00Z" });
     expect(reportsToReview(reviewed, "mbot", "members")).toEqual([]);
   });
   it("lets the committee keep a reported message", () => {
@@ -159,7 +163,7 @@ describe("reporting club messages", () => {
 import { describe as d2, expect as e2, it as i2 } from "vitest";
 import * as C from "@/portal/clubs";
 d2("club schedule, committee posts and replies", () => {
-  const base = C.INITIAL_CLUBS_STATE;
+  const base = C.withMember(C.INITIAL_CLUBS_STATE, { id: "user-chew", name: "Chew Zi Jing", studentId: "24UEB01176" });
   i2("registered activities show in My events and on that day's timeline", () => {
     const s = C.registerActivity(base, "mbot", "mbot-robot");
     e2(C.myEvents(s).map((e) => e.activity.id)).toEqual(["mbot-robot"]);
@@ -178,7 +182,7 @@ d2("club schedule, committee posts and replies", () => {
     const input = { title: "Hack night", day: "2026-12-20", start: "18:00", end: "21:00", venue: "Lab", capacity: 20 };
     e2(C.clubActivities(C.createActivity(base, "mbot", input, "x"), "mbot").some((a) => a.id === "x")).toBe(true);
     e2(C.createActivity(C.membership(base, "engineering", true), "engineering", input, "y").createdActivities ?? []).toEqual([]);
-    e2(C.clubAnnouncements(C.postAnnouncement(base, "mbot", "Hi", "Body", "an", new Date()), "mbot")[0]?.author).toBe("Zi Jing Chew · Auditor");
+    e2(C.clubAnnouncements(C.postAnnouncement(base, "mbot", "Hi", "Body", "an", new Date()), "mbot")[0]?.author).toBe("Chew Zi Jing · Auditor");
     e2(C.postAnnouncement(C.membership(base, "finance", true), "finance", "Hi", "Body", "an", new Date()).createdAnnouncements ?? []).toEqual([]);
   });
   i2("replies keep a link to a message in the same channel", () => {
@@ -186,5 +190,38 @@ d2("club schedule, committee posts and replies", () => {
     e2(s.messages.find((m) => m.id === "r1")?.replyTo).toBe("mbot-chat-3");
     const bad = C.postMessage(base, "mbot", "Yes", "r2", "2026-12-02T08:00:00Z", "members", "engineering-chat-1");
     e2(bad.messages.find((m) => m.id === "r2")?.replyTo).toBeUndefined();
+  });
+});
+
+
+describe("club identity comes from the signed-in account", () => {
+  const AISYAH = { id: "user-aisyah", name: "Nur Aisyah Rahman", studentId: "25UEB00412" };
+  const other = withMember(FRESH_STATE, AISYAH);
+  it("links the MBOT Auditor seat to Student ID 24UEB01176, not to a name", () => {
+    expect(CLUBS.find((c) => c.id === "mbot")?.committee.find((m) => m.position === "Auditor")).toMatchObject({ studentId: "24UEB01176" });
+    expect(committeePosition(INITIAL_CLUBS_STATE, "mbot")).toBe("Auditor");
+    // Same name, different Student ID: no committee seat.
+    expect(committeePosition(withMember(FRESH_STATE, { ...CHEW, id: "imposter", studentId: "26UEB00001" }), "mbot")).toBeUndefined();
+    // Same Student ID after a name change: the seat stays.
+    expect(committeePosition(withMember(FRESH_STATE, { ...CHEW, name: "Z. J. Chew" }), "mbot")).toBe("Auditor");
+  });
+  it("gives other students member access only", () => {
+    expect(committeePosition(other, "mbot")).toBeUndefined();
+    expect(canModerate(other, "mbot")).toBe(false);
+    expect(visibleMessages(other, "mbot", "committee")).toEqual([]);
+    expect(moderateMessage(other, "mbot", "mbot-hello", "remove", "today")).toBe(other);
+    expect(postMessage(other, "mbot", "Hello", "a1", "2026-12-02T08:00:00Z").messages.at(-1)).toMatchObject({ author: "Nur Aisyah Rahman", authorId: "user-aisyah", role: "Member" });
+  });
+  it("does nothing when nobody is signed in", () => {
+    expect(postMessage(FRESH_STATE, "mbot", "Hello", "x", "today")).toBe(FRESH_STATE);
+    expect(canModerate(FRESH_STATE, "mbot")).toBe(false);
+  });
+  it("treats a person's own messages as theirs, including the legacy owner's earlier posts", () => {
+    const posted = postMessage(other, "mbot", "Mine", "a2", "2026-12-02T08:00:00Z");
+    expect(canReport(posted, "mbot", "a2")).toBe(false);
+    expect(canReport(withMember(posted, CHEW), "mbot", "a2")).toBe(true);
+    const legacy = { ...INITIAL_CLUBS_STATE, messages: [...INITIAL_CLUBS_STATE.messages, { id: "old", clubId: "mbot", author: "Zi Jing Chew", role: "Auditor", text: "Saved before accounts", date: "2026-12-01T00:00:00Z" }] };
+    expect(canReport(legacy, "mbot", "old")).toBe(false);
+    expect(canReport(withMember(legacy, AISYAH), "mbot", "old")).toBe(true);
   });
 });

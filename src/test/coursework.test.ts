@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ITEMS, addReply, markRead, unreadCount } from "@/portal/coursework";
+import { courseworkItems, addReply, markRead, unreadCount } from "@/portal/coursework";
+import { givenName } from "@/lib/account";
+
+// Samples as the signed-in student Chew Zi Jing sees them.
+const ITEMS = courseworkItems(givenName("Chew Zi Jing"));
 
 describe("coursework simulation", () => {
   it("counts unread per kind", () => {
@@ -30,11 +34,12 @@ describe("new discussions", () => {
 });
 
 import { refreshSampleText } from "@/portal/coursework";
-import { STUDENT } from "@/portal/mock";
 
 describe("coursework sample wording", () => {
-  it("greets the simulated student by name", () => {
-    const firstName = STUDENT.name.split(" ").slice(1).join(" "); // Chew Zi Jing → Zi Jing
+  it("greets the signed-in student by their given name", () => {
+    const firstName = givenName("Chew Zi Jing"); // Chew Zi Jing → Zi Jing
+    expect(firstName).toBe("Zi Jing");
+    expect(courseworkItems(givenName("Daniel Wong")).find((i) => i.id === "m1")?.body).toMatch(/^Hi Daniel,/);
     for (const item of ITEMS) {
       const greeting = /^(Hi|Hello|Dear) ([^,]+),/.exec(item.body);
       if (greeting) expect(greeting[2]).toBe(firstName);
@@ -45,7 +50,7 @@ describe("coursework sample wording", () => {
       addReply(markRead(ITEMS.map((i) => (i.id === "m1" ? { ...i, body: "Hi Priya, old text" } : i)), "m1"), "d2", "You", "Both", "1 PM"),
       { course: "UECS2194", subject: "Lab 5?", body: "When is it out?" }, "You", "Just now", "t1",
     );
-    const restored = refreshSampleText(saved);
+    const restored = refreshSampleText(saved, ITEMS);
     const m1 = restored.find((i) => i.id === "m1");
     expect(m1?.body).toMatch(/^Hi Zi Jing,/);
     expect(m1?.unread).toBe(false);
@@ -53,6 +58,6 @@ describe("coursework sample wording", () => {
     expect(restored.find((i) => i.id === "t1")?.subject).toBe("Lab 5?");
   });
   it("falls back to the samples when saved data is not a list", () => {
-    expect(refreshSampleText(null as unknown as typeof ITEMS)).toBe(ITEMS);
+    expect(refreshSampleText(null as unknown as typeof ITEMS, ITEMS)).toBe(ITEMS);
   });
 });

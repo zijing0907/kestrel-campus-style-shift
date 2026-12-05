@@ -1,12 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { generateEmbeddings, GatewayError } from "@lovable.dev/ai-gateway";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { accessibleSearchMessages, discussionInput, discussionSearchSchema, rankDiscussions, type DiscussionMatch } from "./discussionSearch";
 
-// Public simulation endpoint: only embeds caller-provided fictional text, never reads private database data.
+// Signed-in portal users only. Embeds caller-provided fictional chat text; committee channels are
+// allowed only when the caller's own Student ID (read from their profile) holds a committee seat.
 export const findDiscussions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => discussionSearchSchema.parse(input))
-  .handler(async ({ data }): Promise<{ matches: DiscussionMatch[]; error: string | null }> => {
-    const messages = accessibleSearchMessages(data.joined, data.messages);
+  .handler(async ({ data, context }): Promise<{ matches: DiscussionMatch[]; error: string | null }> => {
+    const profile = await context.supabase.from("profiles").select("student_id").eq("id", context.userId).maybeSingle();
+    if (profile.error) throw new Error(profile.error.message);
+    const messages = accessibleSearchMessages(data.joined, data.messages, profile.data?.student_id ?? null);
     if (!messages.length) return { matches: [], error: null };
     try {
       const response = await generateEmbeddings({

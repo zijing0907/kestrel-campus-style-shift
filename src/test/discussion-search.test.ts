@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { INITIAL_CLUBS_STATE, membership, moderateMessage, postMessage } from "../portal/clubs";
+import { INITIAL_CLUBS_STATE as FRESH_STATE, membership, moderateMessage, postMessage, withMember } from "../portal/clubs";
 import { accessibleSearchMessages, discussionSearchSchema, rankDiscussions, searchCandidates } from "../portal/discussionSearch";
+
+const INITIAL_CLUBS_STATE = withMember(FRESH_STATE, { id: "user-chew", name: "Chew Zi Jing", studentId: "24UEB01176" });
 
 describe("AI discussion search", () => {
   it("includes only joined clubs and accessible committee channels", () => {
@@ -9,9 +11,13 @@ describe("AI discussion search", () => {
     const ids = messages.map((m) => m.id);
     expect(ids).toEqual(expect.arrayContaining(["finance-hello", "finance-chat-1", "mbot-committee-hello", "mbot-committee-1", "mbot-hello", "mbot-chat-1"]));
     expect(messages.every((m) => m.clubId === "finance" ? m.channel === "members" : m.clubId === "mbot")).toBe(true);
-    const financeOnly = accessibleSearchMessages(["finance"], messages);
+    const financeOnly = accessibleSearchMessages(["finance"], messages, "24UEB01176");
     expect(financeOnly.length).toBeGreaterThan(1);
     expect(financeOnly.every((m) => m.clubId === "finance" && m.channel === "members")).toBe(true);
+    // Committee channels are released only to the Student ID that holds a committee seat.
+    expect(accessibleSearchMessages(["mbot"], messages, "24UEB01176").some((m) => m.channel === "committee")).toBe(true);
+    expect(accessibleSearchMessages(["mbot"], messages, "25UEB00412").some((m) => m.channel === "committee")).toBe(false);
+    expect(accessibleSearchMessages(["mbot"], messages, null).some((m) => m.channel === "committee")).toBe(false);
   });
   it("excludes removed messages and revokes search access after leaving", () => {
     const removed = moderateMessage(INITIAL_CLUBS_STATE, "mbot", "mbot-hello", "remove", "today");

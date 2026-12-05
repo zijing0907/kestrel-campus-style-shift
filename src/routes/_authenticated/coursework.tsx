@@ -4,7 +4,7 @@ import { CourseworkPage } from "@/portal/CourseworkPage";
 const TABS = ["Modules", "Assignments", "Grades"] as const;
 type Tab = (typeof TABS)[number];
 
-export const Route = createFileRoute("/coursework")({
+export const Route = createFileRoute("/_authenticated/coursework")({
   validateSearch: (search: Record<string, unknown>): { course?: string; tab?: string; now?: string } => ({
     ...(typeof search["course"] === "string" ? { course: search["course"] } : {}),
     ...(typeof search["tab"] === "string" ? { tab: search["tab"] } : {}),

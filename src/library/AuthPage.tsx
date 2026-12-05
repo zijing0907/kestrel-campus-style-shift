@@ -1,15 +1,15 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { BookOpen, KeyRound, Mail } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "@tanstack/react-router";
+import { GraduationCap, KeyRound, Mail } from "lucide-react";
 import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RETURN_STORAGE_KEY, destinationAfterSignIn, safeReturnPath } from "@/lib/return-url";
 
 type Mode = "signin" | "signup" | "forgot";
-const DEMO_PASSWORD = "KestrelLibrary!26";
 
 function GoogleLogo() {
   return (
@@ -34,21 +34,41 @@ function GoogleLogo() {
   );
 }
 
-export function AuthPage() {
-  const navigate = useNavigate();
+/** The single Kestrel Campus sign-in page. `returnUrl` is the page the visitor came from. */
+export function AuthPage({ returnUrl }: { returnUrl?: string | undefined }) {
+  const router = useRouter();
   const [mode, setMode] = useState<Mode>("signin");
   const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("ameera.nordin@student.kestrel.example");
-  const [password, setPassword] = useState(DEMO_PASSWORD);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Back to the page the visitor came from, otherwise the dashboard. The link is checked again
+  // here against this site's origin before it is followed.
+  const goOn = useCallback(() => {
+    let remembered: string | null = null;
+    try {
+      remembered = sessionStorage.getItem(RETURN_STORAGE_KEY);
+      sessionStorage.removeItem(RETURN_STORAGE_KEY);
+    } catch {
+      /* no session storage */
+    }
+    const origin = window.location.origin;
+    router.history.replace(destinationAfterSignIn(safeReturnPath(returnUrl, origin) ?? remembered, origin));
+  }, [returnUrl, router]);
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/library", replace: true });
+      if (data.session) goOn();
     });
-  }, [navigate]);
+    // A social sign-in that returns to this page finishes a moment after it loads.
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session) goOn();
+    });
+    return () => data.subscription.unsubscribe();
+  }, [goOn]);
 
   const switchMode = (next: Mode) => {
     setMode(next);
@@ -64,7 +84,7 @@ export function AuthPage() {
     if (mode === "signin") {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       if (signInError) setError(signInError.message);
-      else navigate({ to: "/library" });
+      else goOn();
     } else if (mode === "signup") {
       const { data, error: signUpError } = await supabase.auth.signUp({
         email,
@@ -77,7 +97,7 @@ export function AuthPage() {
       if (signUpError) setError(signUpError.message);
       else if (!data.session)
         setMessage("Check your email to confirm your account, then return here to sign in.");
-      else navigate({ to: "/library" });
+      else goOn();
     } else {
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
@@ -91,69 +111,69 @@ export function AuthPage() {
   async function social(provider: "google" | "lovable") {
     setBusy(true);
     setError(null);
+    try {
+      const back = safeReturnPath(returnUrl, window.location.origin);
+      if (back) sessionStorage.setItem(RETURN_STORAGE_KEY, back);
+    } catch {
+      /* no session storage */
+    }
     const result = await lovable.auth.signInWithOAuth(provider, {
       redirect_uri: `${window.location.origin}/auth`,
     });
     if (result.error) {
       setError(result.error.message);
       setBusy(false);
-    } else if (!result.redirected) navigate({ to: "/library" });
+    } else if (!result.redirected) goOn();
   }
-
-  const sample = (sampleEmail: string) => {
-    switchMode("signin");
-    setEmail(sampleEmail);
-    setPassword(DEMO_PASSWORD);
-  };
 
   return (
     <div className="min-h-screen bg-secondary/50 lg:grid lg:grid-cols-[1.05fr_0.95fr]">
       <section className="hidden bg-navy p-12 text-navy-foreground lg:flex lg:flex-col lg:justify-between">
         <div className="flex items-center gap-3">
           <span className="grid size-11 place-items-center rounded-lg bg-background/10">
-            <BookOpen />
+            <GraduationCap />
           </span>
-          <span className="font-display text-2xl uppercase tracking-wide">Kestrel Library</span>
+          <span className="font-display text-2xl uppercase tracking-wide">Kestrel Campus</span>
         </div>
         <div className="max-w-xl">
           <p className="text-sm font-medium uppercase tracking-[0.25em] text-background/70">
-            Your reading, in one place
+            One sign-in for the whole portal
           </p>
           <h1 className="mt-5 font-display text-6xl font-medium uppercase leading-[1.05]">
-            Find your next
+            Your campus,
             <br />
-            good idea.
+            in one place.
           </h1>
           <p className="mt-6 max-w-md text-base leading-7 text-background/75">
-            Reserve a copy, follow the queue and keep track of due dates. Library staff use the same
-            live records at the counter.
+            Sign in once for your dashboard, timetable, coursework, clubs, study rooms and the
+            library. Staff use the same account for their tools.
           </p>
         </div>
         <p className="text-xs text-background/60">
-          Kestrel Bay University · fictional demonstration library
+          Kestrel Bay University · fictional demonstration portal
         </p>
       </section>
       <main className="flex items-center justify-center px-4 py-8 sm:px-8">
         <div className="w-full max-w-md">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <span className="grid size-10 place-items-center rounded-lg bg-navy text-navy-foreground">
-              <BookOpen />
+              <GraduationCap />
             </span>
-            <span className="font-display text-2xl uppercase text-navy">Kestrel Library</span>
+            <span className="font-display text-2xl uppercase text-navy">Kestrel Campus</span>
           </div>
           <p className="text-sm font-medium text-brand">
-            {mode === "forgot" ? "Account recovery" : "Welcome to the library"}
+            {mode === "forgot" ? "Account recovery" : "Kestrel Campus"}
           </p>
           <h2 className="mt-1 font-display text-4xl uppercase tracking-tight text-navy">
             {mode === "signin"
-              ? "Sign in"
+              ? "Kestrel Campus sign in"
               : mode === "signup"
                 ? "Create your account"
                 : "Reset your password"}
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
             {mode === "signin"
-              ? "Use your student or library staff account."
+              ? "Use your Kestrel student or staff account."
               : mode === "signup"
                 ? "New accounts are student accounts with a unique Student ID."
                 : "We’ll send a secure reset link to your email."}
@@ -286,33 +306,6 @@ export function AuthPage() {
             </button>
           </p>
 
-          {mode === "signin" && (
-            <div className="mt-8 rounded-xl border bg-card p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-navy">
-                Try a sample account
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Password for every sample:{" "}
-                <code className="font-semibold text-foreground">{DEMO_PASSWORD}</code>
-              </p>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => sample("ameera.nordin@student.kestrel.example")}
-                >
-                  Student · Ameera
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => sample("siti.rahman@library.kestrel.example")}
-                >
-                  Staff · Siti
-                </Button>
-              </div>
-            </div>
-          )}
         </div>
       </main>
     </div>

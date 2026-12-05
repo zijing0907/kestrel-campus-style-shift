@@ -4,10 +4,10 @@
 //   ?sim=error          every panel fails on first load; "Try again" succeeds
 //   ?sim=empty          every panel answers with nothing
 //   ?sim=error:day,empty:courses   one state per endpoint
-import { ACADEMIC, BALANCES, COURSES, INBOX, SHORTCUTS, STUDENT, scheduleFor } from './mock';
-import type { Academic, Balance, Course, Day, InboxSummary, Shortcut, Student } from './types';
+import { ACADEMIC, BALANCES, COURSES, INBOX, SHORTCUTS, scheduleFor } from './mock';
+import type { Academic, Balance, Course, Day, InboxSummary, Shortcut } from './types';
 
-export type Endpoint = 'student' | 'balances' | 'academic' | 'inbox' | 'day' | 'courses' | 'shortcuts';
+export type Endpoint = 'balances' | 'academic' | 'inbox' | 'day' | 'courses' | 'shortcuts';
 type SimState = 'loading' | 'error' | 'empty';
 
 const SIM_STATES: SimState[] = ['loading', 'error', 'empty'];
@@ -35,7 +35,6 @@ async function respond<T>(endpoint: Endpoint, attempt: number, full: () => T, em
 }
 
 export const api = {
-  student: (attempt: number) => respond<Student>('student', attempt, () => STUDENT, () => STUDENT),
   balances: (attempt: number) => respond<Balance[]>('balances', attempt, () => BALANCES, () => []),
   academic: (attempt: number) => respond<Academic | null>('academic', attempt, () => ACADEMIC, () => null),
   inbox: (attempt: number) =>

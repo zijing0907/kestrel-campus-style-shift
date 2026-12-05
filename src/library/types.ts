@@ -1,4 +1,6 @@
-export type LibraryRole = "student" | "staff" | "admin";
+import type { AppRole } from "@/lib/account";
+
+export type LibraryRole = AppRole;
 export type CopyStatus =
   "available" | "on_loan" | "on_hold_shelf" | "reference_only" | "lost" | "damaged";
 export type HoldStatus = "waiting" | "ready" | "collected" | "cancelled" | "expired";
@@ -14,7 +16,8 @@ export type LibraryProfile = {
 
 export type LibrarySession = {
   profile: LibraryProfile;
-  role: LibraryRole;
+  /** Every role the signed-in person holds. */
+  roles: LibraryRole[];
   currentDate: string;
 };
 

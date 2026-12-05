@@ -2,7 +2,7 @@ import { createFileRoute, notFound, Link } from "@tanstack/react-router";
 import { CLUBS } from "@/portal/clubs";
 import { CLUB_IMAGES } from "@/portal/clubImages";
 import { ClubDetailPage, CLUB_TABS } from "@/portal/ClubDetailPage";
-export const Route = createFileRoute("/club/$clubId")({
+export const Route = createFileRoute("/_authenticated/club/$clubId")({
   validateSearch: (search: Record<string, unknown>): { tab?: string; message?: string } => ({ ...(typeof search["tab"] === "string" ? { tab: search["tab"] } : {}), ...(typeof search["message"] === "string" && search["message"].length <= 100 ? { message: search["message"] } : {}) }),
   loader: ({ params }) => { const club = CLUBS.find((c) => c.id === params.clubId); if (!club) throw notFound(); return club; },
   head: ({ loaderData }) => {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_STUDENT_EMAIL,
   NINETY_MIN_SLOTS,
   ONE_HOUR_SLOTS,
   STUDY_ROOMS,
@@ -22,7 +21,11 @@ import {
   withOtherBookings,
   type StudyBooking,
 } from "@/portal/studyRooms";
-import { STUDENT } from "@/portal/mock";
+
+// The signed-in person making bookings; the app takes these from their profile.
+const BOOKER = { id: "24UEB01176", name: "Chew Zi Jing", email: "chew.zijing@kestrel.edu.my" };
+const STUDENT = { id: BOOKER.id, name: BOOKER.name };
+const DEFAULT_STUDENT_EMAIL = BOOKER.email;
 
 const groupRoom = STUDY_ROOMS.find((r) => r.kind === "group")!;
 const quietPod = STUDY_ROOMS.find((r) => r.kind === "pod")!;
@@ -45,7 +48,11 @@ describe("UTAR student ID and email validation", () => {
     expect(isValidUtarStudentId("ABC1234")).toBe(false);
   });
 
-  it("accepts only UTAR email domains", () => {
+  it("accepts Kestrel and UTAR campus email domains only", () => {
+    expect(isValidUtarEmail("chew.zijing@kestrel.edu.my")).toBe(true);
+    expect(isValidUtarEmail(" Siti.Rahman@KESTREL.edu.my ")).toBe(true);
+    expect(isValidUtarEmail("someone@kestrel.edu.my.example.com")).toBe(false);
+    expect(isValidUtarEmail("someone@notkestrel.edu")).toBe(false);
     expect(isValidUtarEmail("chewzijing@1utar.my")).toBe(true);
     expect(isValidUtarEmail("staff@utar.edu.my")).toBe(true);
     expect(isValidUtarEmail("student@gmail.com")).toBe(false);
@@ -62,6 +69,7 @@ describe("Study room booking rules", () => {
 
   it("allows booking an individual quiet pod without partners", () => {
     const result = validateBookingInput({
+      bookerId: BOOKER.id,
       room: quietPod,
       dateKey: "2026-12-05",
       slotId: ONE_HOUR_SLOTS[0]!.id,
@@ -75,6 +83,7 @@ describe("Study room booking rules", () => {
 
   it("counts lead booker as 1 of 3 minimum (requires 2 partners with name and valid ID)", () => {
     const tooFew = validateBookingInput({
+      bookerId: BOOKER.id,
       room: groupRoom,
       dateKey: "2026-12-05",
       slotId: ONE_HOUR_SLOTS[1]!.id,
@@ -86,6 +95,7 @@ describe("Study room booking rules", () => {
     expect(tooFew.ok).toBe(false);
 
     const missingName = validateBookingInput({
+      bookerId: BOOKER.id,
       room: groupRoom,
       dateKey: "2026-12-05",
       slotId: ONE_HOUR_SLOTS[1]!.id,
@@ -100,6 +110,7 @@ describe("Study room booking rules", () => {
     expect(missingName.ok).toBe(false);
 
     const invalid = validateBookingInput({
+      bookerId: BOOKER.id,
       room: groupRoom,
       dateKey: "2026-12-05",
       slotId: ONE_HOUR_SLOTS[1]!.id,
@@ -117,6 +128,7 @@ describe("Study room booking rules", () => {
     }
 
     const valid = validateBookingInput({
+      bookerId: BOOKER.id,
       room: groupRoom,
       dateKey: "2026-12-05",
       slotId: ONE_HOUR_SLOTS[1]!.id,
@@ -140,6 +152,7 @@ describe("Study room booking rules", () => {
 
   it("enforces 7-day advance booking window and 1 slot per day per patron/group member", () => {
     const tooFar = validateBookingInput({
+      bookerId: BOOKER.id,
       room: quietPod,
       dateKey: "2026-12-10",
       slotId: ONE_HOUR_SLOTS[0]!.id,
@@ -151,6 +164,7 @@ describe("Study room booking rules", () => {
     expect(tooFar.ok).toBe(false);
 
     const daySeven = validateBookingInput({
+      bookerId: BOOKER.id,
       room: quietPod,
       dateKey: "2026-12-09",
       slotId: ONE_HOUR_SLOTS[0]!.id,
@@ -161,8 +175,9 @@ describe("Study room booking rules", () => {
     });
     expect(daySeven.ok).toBe(true);
 
-    const demo = createDemoBookings(TODAY);
+    const demo = createDemoBookings(TODAY, BOOKER);
     const secondSlotSameDay = validateBookingInput({
+      bookerId: BOOKER.id,
       room: quietPod,
       dateKey: demo[0]!.date,
       slotId: ONE_HOUR_SLOTS[0]!.id,
@@ -191,6 +206,7 @@ describe("Study room booking rules", () => {
 
   it("rejects lead booker self-ID and duplicates", () => {
     const selfId = validateBookingInput({
+      bookerId: BOOKER.id,
       room: groupRoom,
       dateKey: "2026-12-05",
       slotId: ONE_HOUR_SLOTS[2]!.id,
@@ -205,6 +221,7 @@ describe("Study room booking rules", () => {
     expect(selfId.ok).toBe(false);
 
     const dup = validateBookingInput({
+      bookerId: BOOKER.id,
       room: groupRoom,
       dateKey: "2026-12-05",
       slotId: ONE_HOUR_SLOTS[2]!.id,
@@ -305,13 +322,13 @@ describe("Room availability on the browse grid", () => {
 describe("Demo bookings", () => {
   it("keep one slot per day and leave the group slot check-in reachable", () => {
     const morning = new Date(2026, 11, 2, 9, 0);
-    const demo = createDemoBookings(morning);
+    const demo = createDemoBookings(morning, BOOKER);
     expect(new Set(demo.map((b) => b.date)).size).toBe(2);
     const group = demo.find((b) => b.roomId === "gdr-201")!;
     expect(group.partners.length).toBeGreaterThanOrEqual(2);
     expect(bookingPhase(group, morning)).toBe("upcoming");
 
-    const lateNight = createDemoBookings(new Date(2026, 11, 2, 23, 0));
+    const lateNight = createDemoBookings(new Date(2026, 11, 2, 23, 0), BOOKER);
     expect(new Set(lateNight.map((b) => b.date)).size).toBe(2);
   });
 });
@@ -319,6 +336,7 @@ describe("Demo bookings", () => {
 describe("Slots that have already started", () => {
   const book = (slotId: string, now: Date, dateKey = "2026-12-02") =>
     validateBookingInput({
+      bookerId: BOOKER.id,
       room: quietPod,
       dateKey,
       slotId,
@@ -363,6 +381,7 @@ describe("Cancelling and removing bookings", () => {
   it("keeps a booking removed from history counting towards the one-slot-per-day limit", () => {
     const usedThisMorning = { ...makeBooking("2026-12-02", "09:00-10:00"), roomId: "pod-101", hidden: true };
     const second = validateBookingInput({
+      bookerId: BOOKER.id,
       room: quietPod,
       dateKey: "2026-12-02",
       slotId: "17:00-18:00",
@@ -394,6 +413,7 @@ describe("No-show release", () => {
 
   it("still counts a released booking as the student's slot for that day", () => {
     const second = validateBookingInput({
+      bookerId: BOOKER.id,
       room: STUDY_ROOMS.find((r) => r.id === "pod-102")!,
       dateKey: "2026-12-02",
       slotId: "17:00-18:00",
@@ -437,6 +457,7 @@ describe("Other students' sample bookings", () => {
     expect(clashes).toEqual([]);
     const freeSlot = ONE_HOUR_SLOTS.find((s) => !isSlotBooked(merged, "pod-102", "2026-12-04", s.id))!;
     const result = validateBookingInput({
+      bookerId: BOOKER.id,
       room: STUDY_ROOMS.find((r) => r.id === "pod-102")!,
       dateKey: "2026-12-04",
       slotId: freeSlot.id,

@@ -13,7 +13,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { COURSES, STUDENT } from "./mock";
+import { COURSES } from "./mock";
+import { useAccount } from "@/hooks/use-account";
+import { portalId } from "@/lib/account";
 import {
   SESSIONS,
   WEEKDAYS,
@@ -39,6 +41,7 @@ function SessionInfo({ session }: { session: TimetableSession }) {
   );
 }
 export function TimetablePage() {
+  const account = useAccount();
   const [tab, setTab] = useState<"timetable" | "attendance">("timetable");
   const [view, setView] = useState<"week" | "day">("week");
   const [day, setDay] = useState(1);
@@ -72,8 +75,8 @@ export function TimetablePage() {
               Timetable &amp; Attendance
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              {STUDENT.name} <span className="mx-2">·</span>
-              {STUDENT.id}
+              {account.fullName} <span className="mx-2">·</span>
+              {portalId(account)}
             </p>
           </div>
           <div className="flex gap-6 text-sm">

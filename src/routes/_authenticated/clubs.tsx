@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ClubsPage } from "@/portal/ClubsPage";
-export const Route = createFileRoute("/clubs")({
+export const Route = createFileRoute("/_authenticated/clubs")({
   head: () => ({ meta: [
     { title: "Clubs & Societies — My Kestrel" },
     { name: "description", content: "Explore student societies, activities and committee members at Kestrel Bay Campus." },

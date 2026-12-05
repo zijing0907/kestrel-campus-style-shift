@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, CheckCircle2, FileText, PlayCircle, BookOpen, Upload, Lock } from "lucide-react";
 import { COURSES } from "./mock";
@@ -7,17 +7,11 @@ import {
   isPastDue, simulatedNow, submit, timeLeft, type Assignment,
 } from "./assignments";
 import { clearFiles, loadFile, saveFile } from "./submissionFiles";
-import { ITEMS, refreshSampleText, unreadCount, type Item, type Kind } from "./coursework";
+import { courseworkItems, refreshSampleText, unreadCount, type Item, type Kind } from "./coursework";
+import { useAccount, useUserStored } from "@/hooks/use-account";
+import { givenName, isLegacyOwner } from "@/lib/account";
 import { CourseworkPanel } from "./CourseworkPanel";
 import { Button } from "@/components/ui/button";
-
-function useStored<T>(key: string, initial: T, restore?: (saved: T) => T) {
-  const [value, setValue] = useState<T>(initial);
-  const [ready, setReady] = useState(false);
-  useEffect(() => { try { const r = localStorage.getItem(key); if (r) { const saved = JSON.parse(r) as T; setValue(restore ? restore(saved) : saved); } } catch { /* ignore */ } setReady(true); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (ready) try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ } }, [key, value, ready]);
-  return [value, setValue] as const;
-}
 
 /** The time deadlines are judged against: real time, or the pinned ?now= value. Starts in the browser only. */
 function useClock(fixed: string | undefined) {
@@ -39,21 +33,25 @@ export function CourseworkPage({ courseId, tab, now: pinnedNow, onSelect }: {
   courseId: string; tab: Tab; now?: string | undefined; onSelect: (course: string, tab: Tab) => void;
 }) {
   const course = COURSES.find((c) => c.id === courseId) ?? COURSES[0];
-  const [work, setWork] = useStored<Assignment[]>("kestrel-assignments-uecs-v2", ASSIGNMENTS);
-  const [items, setItems] = useStored<Item[]>("kestrel-coursework-uecs", ITEMS, refreshSampleText);
+  const account = useAccount();
+  const { userId } = account;
+  const legacyOwner = isLegacyOwner(account);
+  const samples = useMemo(() => courseworkItems(givenName(account.fullName)), [account.fullName]);
+  const [work, setWork] = useUserStored<Assignment[]>("assignments-uecs-v2", ASSIGNMENTS);
+  const [items, setItems] = useUserStored<Item[]>("coursework-uecs", samples, (saved) => refreshSampleText(saved, samples));
   const [panel, setPanel] = useState<Kind | null>(null);
   const clock = useClock(pinnedNow);
   const [storedFiles, setStoredFiles] = useState<Map<string, Blob>>(new Map());
   useEffect(() => {
     let active = true;
     void Promise.all(work.filter((a) => a.submission).map(async (a) => {
-      const blob = await loadFile(a.id).catch(() => undefined);
+      const blob = await loadFile(userId, a.id, legacyOwner).catch(() => undefined);
       return [a.id, blob] as const;
     })).then((files) => {
       if (active) setStoredFiles(new Map(files.filter((entry): entry is readonly [string, Blob] => entry[1] !== undefined)));
     });
     return () => { active = false; };
-  }, [work]);
+  }, [work, userId, legacyOwner]);
   if (!course) return null;
 
   // The deadline is checked again here, at the moment of submitting, not only when the button was drawn.
@@ -62,7 +60,7 @@ export function CourseworkPage({ courseId, tab, now: pinnedNow, onSelect }: {
     if (!canSubmit(a, at)) return "The deadline has passed, so this assignment no longer accepts submissions.";
     const problem = fileProblem(file);
     if (problem) return problem;
-    try { await saveFile(a.id, file); } catch { return "Your browser couldn't store the file. Free up some space and try again."; }
+    try { await saveFile(userId, a.id, file); } catch { return "Your browser couldn't store the file. Free up some space and try again."; }
     setStoredFiles((files) => new Map(files).set(a.id, file));
     setWork((w) => submit(w, a.id, { fileName: file.name, size: file.size, submittedAt: at.toISOString() }));
     return null;
@@ -174,7 +172,7 @@ export function CourseworkPage({ courseId, tab, now: pinnedNow, onSelect }: {
             </div>
           )}
 
-          <button onClick={() => { setWork(ASSIGNMENTS); setItems(ITEMS); clearFiles().catch(() => {}); }} className="mt-6 text-xs text-muted-foreground underline">Reset simulation</button>
+          <button onClick={() => { setWork(ASSIGNMENTS); setItems(samples); clearFiles(userId, legacyOwner).catch(() => {}); }} className="mt-6 text-xs text-muted-foreground underline">Reset simulation</button>
           {pinnedNow && clock.now && <p className="mt-1 text-xs text-muted-foreground">Clock pinned to {formatWhen(clock.now)} by ?now= in the address.</p>}
         </section>
       </main>

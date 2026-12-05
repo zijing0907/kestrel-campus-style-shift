@@ -1,4 +1,4 @@
-// Uploaded assignment files, kept in this browser's IndexedDB under the assignment id.
+// Uploaded assignment files, kept in this browser's IndexedDB per signed-in account.
 // localStorage is too small for documents, so only the file details go there. Nothing leaves the device.
 const DB_NAME = "kestrel-submissions";
 const STORE = "files";
@@ -28,14 +28,27 @@ async function run<T>(mode: IDBTransactionMode, op: (store: IDBObjectStore) => I
   }
 }
 
-export async function saveFile(assignmentId: string, file: Blob): Promise<void> {
-  await run("readwrite", (s) => s.put(file, assignmentId));
+// Files are stored per signed-in account as "<userId>:<assignmentId>". Files saved before accounts
+// existed sit under the bare assignment id and belong to the legacy owner only.
+const fileKey = (userId: string, assignmentId: string) => `${userId}:${assignmentId}`;
+
+export async function saveFile(userId: string, assignmentId: string, file: Blob): Promise<void> {
+  await run("readwrite", (s) => s.put(file, fileKey(userId, assignmentId)));
 }
 
-export function loadFile(assignmentId: string): Promise<Blob | undefined> {
-  return run("readonly", (s) => s.get(assignmentId) as IDBRequest<Blob | undefined>);
+export async function loadFile(userId: string, assignmentId: string, legacyOwner: boolean): Promise<Blob | undefined> {
+  const own = await run("readonly", (s) => s.get(fileKey(userId, assignmentId)) as IDBRequest<Blob | undefined>);
+  if (own || !legacyOwner) return own;
+  const legacy = await run("readonly", (s) => s.get(assignmentId) as IDBRequest<Blob | undefined>);
+  if (!legacy) return undefined;
+  await run("readwrite", (s) => s.put(legacy, fileKey(userId, assignmentId)));
+  await run("readwrite", (s) => s.delete(assignmentId));
+  return legacy;
 }
 
-export async function clearFiles(): Promise<void> {
-  await run("readwrite", (s) => s.clear());
+/** Removes one account's stored files; other accounts' files stay. */
+export async function clearFiles(userId: string, legacyOwner: boolean): Promise<void> {
+  const keys = await run("readonly", (s) => s.getAllKeys());
+  const mine = keys.filter((key) => typeof key === "string" && (key.startsWith(`${userId}:`) || (legacyOwner && !key.includes(":"))));
+  for (const key of mine) await run("readwrite", (s) => s.delete(key));
 }

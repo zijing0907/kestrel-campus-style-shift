@@ -14,7 +14,6 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { STUDENT } from "./mock";
 import { campusNow } from "./timetable";
 import { useCampusClock } from "./useCampusClock";
 import {
@@ -32,7 +31,7 @@ import {
   type StudyBooking,
   type StudyRoom,
 } from "./studyRooms";
-import { useStudyBookings } from "./useStudyBookings";
+import { useBooker, useStudyBookings } from "./useStudyBookings";
 import { StudyRoomBookingDialog } from "./StudyRoomBookingDialog";
 
 const ROOM_BY_ID = new Map(STUDY_ROOMS.map((r) => [r.id, r]));
@@ -54,6 +53,7 @@ function durationLabel(booking: StudyBooking): string {
 }
 
 export function StudyRoomsPage() {
+  const booker = useBooker();
   const [tab, setTab] = useState<"browse" | "bookings">("browse");
   const [filter, setFilter] = useState<"all" | RoomKind>("all");
   const [bookingRoom, setBookingRoom] = useState<StudyRoom | null>(null);
@@ -114,7 +114,7 @@ export function StudyRoomsPage() {
             <p className="text-xs font-semibold uppercase text-brand">Mary Tan Library · Room Booking</p>
             <h1 className="mt-2 font-display text-3xl uppercase text-navy sm:text-4xl">Study Rooms</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              {STUDENT.name} <span className="mx-2">·</span> {STUDENT.id}
+              {booker.name} <span className="mx-2">·</span> {booker.id}
             </p>
           </div>
           <div className="flex gap-6 text-sm">
@@ -245,7 +245,7 @@ export function StudyRoomsPage() {
             <aside aria-label="Online booking rules" className="rounded-lg border border-border bg-secondary/40 p-5">
               <h3 className="font-display text-base uppercase text-navy">Online Booking Rules</h3>
               <ol className="mt-2 list-[lower-alpha] space-y-1 pl-5 text-xs text-muted-foreground">
-                <li>Booking must be made using your UTAR email address (@1utar.my or @utar.edu.my).</li>
+                <li>Bookings are made with the campus email address on your profile (@kestrel.edu.my).</li>
                 <li>Advance booking is available up to 7 days from today.</li>
                 <li>Group discussion rooms require a minimum of 3 persons (lead booker + at least 2 partners), up to room capacity.</li>
                 <li>Full name and UTAR student ID of all group members must be provided during booking.</li>

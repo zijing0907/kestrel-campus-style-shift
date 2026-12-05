@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { TimetablePage } from "@/portal/TimetablePage";
-export const Route = createFileRoute("/timetable")({
+export const Route = createFileRoute("/_authenticated/timetable")({
   head: () => ({
     meta: [
       { title: "Timetable & Attendance — My Kestrel" },
       {
         name: "description",
         content:
-          "Chew Zi Jing’s weekly classes, venues, and 14-week attendance tracker with the UTAR 80% minimum.",
+          "Your weekly classes, venues, and 14-week attendance tracker with the UTAR 80% minimum.",
       },
       { property: "og:title", content: "Timetable & Attendance — My Kestrel" },
       {

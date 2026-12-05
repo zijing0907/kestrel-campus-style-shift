@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Archive, ArrowLeft, FilePenLine, Inbox, Mail as MailIcon, Pencil, Reply, RotateCcw, Search, Send, Star, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EMAIL_STORAGE, SAMPLE_MAIL, STUDENT_EMAIL, filterMail, makeMail, type Mail, type MailView } from "./email";
+import { useAccount } from "@/hooks/use-account";
+import { givenName, isLegacyOwner } from "@/lib/account";
+import { readUserItem, writeUserItem } from "@/lib/user-storage";
+import { EMAIL_STORAGE, filterMail, makeMail, sampleMail, type Mail, type MailOwner, type MailView } from "./email";
 
 const FOLDERS = [
   { id: "inbox", label: "Inbox", icon: Inbox }, { id: "starred", label: "Starred", icon: Star },
@@ -14,7 +17,11 @@ const EMPTY: Compose = { to: "", subject: "", body: "" };
 const fieldClass = "w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
 export function EmailPage() {
-  const [mail, setMail] = useState<Mail[]>(SAMPLE_MAIL);
+  const account = useAccount();
+  const { userId } = account;
+  const legacyOwner = isLegacyOwner(account);
+  const owner = useMemo<MailOwner>(() => ({ name: account.fullName, email: account.email, greeting: givenName(account.fullName) }), [account.fullName, account.email]);
+  const [mail, setMail] = useState<Mail[]>(() => sampleMail(owner));
   const [ready, setReady] = useState(false);
   const [folder, setFolder] = useState<MailView>("inbox");
   const [query, setQuery] = useState("");
@@ -24,19 +31,19 @@ export function EmailPage() {
   const [error, setError] = useState("");
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(EMAIL_STORAGE);
+      const raw = readUserItem(localStorage, userId, EMAIL_STORAGE, legacyOwner);
       if (raw) {
         const saved: unknown = JSON.parse(raw);
         if (Array.isArray(saved) && saved.every((m: unknown) => typeof m === "object" && m !== null && "id" in m && "body" in m && "folder" in m && "date" in m && "subject" in m && "sender" in m && "from" in m && "to" in m)) setMail(saved as Mail[]);
       }
     } catch { setNotice("Saved mail could not be opened. Sample messages are shown."); }
     setReady(true);
-  }, []);
+  }, [userId, legacyOwner]);
   useEffect(() => {
     if (!ready) return;
-    try { localStorage.setItem(EMAIL_STORAGE, JSON.stringify(mail)); }
+    try { writeUserItem(localStorage, userId, EMAIL_STORAGE, JSON.stringify(mail)); }
     catch { setNotice("This browser could not save your mail. Changes may be lost after refresh."); }
-  }, [mail, ready]);
+  }, [mail, ready, userId]);
   const current = mail.find((m) => m.id === selected);
   const visible = filterMail(mail, folder, query);
   const patch = (id: string, changes: Partial<Mail>) => setMail((all) => all.map((m) => m.id === id ? { ...m, ...changes } : m));
@@ -44,7 +51,7 @@ export function EmailPage() {
   const save = (destination: "sent" | "drafts") => {
     if (!compose) return;
     try {
-      const next = makeMail(compose, destination, compose.id ?? crypto.randomUUID(), new Date().toISOString());
+      const next = makeMail(compose, destination, compose.id ?? crypto.randomUUID(), new Date().toISOString(), owner);
       setMail((all) => [next, ...all.filter((m) => m.id !== next.id)]);
       setCompose(null); setFolder(destination); setQuery(""); setError("");
       setNotice(destination === "sent" ? "Message saved to Sent — no real email was sent." : "Draft saved.");
@@ -66,7 +73,7 @@ export function EmailPage() {
     </header>
     <div className="border-b border-border bg-muted/50">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-6">
-        <div><h1 className="font-display text-3xl uppercase text-navy">Student email</h1><p className="mt-1 break-all text-sm text-muted-foreground">{STUDENT_EMAIL}</p></div>
+        <div><h1 className="font-display text-3xl uppercase text-navy">Student email</h1><p className="mt-1 break-all text-sm text-muted-foreground">{owner.email}</p></div>
         <Button onClick={() => startCompose()} disabled={!ready || compose !== null}><Pencil />Compose</Button>
       </div>
     </div>
@@ -81,7 +88,7 @@ export function EmailPage() {
         {notice && <p role="status" className="mb-4 border-l-2 border-brand bg-muted px-3 py-2 text-sm">{notice}</p>}
         {compose ? <form className="mx-auto max-w-3xl" onSubmit={(e) => { e.preventDefault(); save("sent"); }}>
           <div className="mb-5 flex items-center justify-between"><h2 className="font-display text-xl text-navy">{compose.id ? "Edit draft" : "New message"}</h2><Button type="button" variant="ghost" size="icon" title="Close and save draft" aria-label="Close and save draft" onClick={leaveCompose}><X /></Button></div>
-          <p className="mb-4 break-all text-xs text-muted-foreground">From: {STUDENT_EMAIL}</p>
+          <p className="mb-4 break-all text-xs text-muted-foreground">From: {owner.email}</p>
           <div className="space-y-4">
             <div><label htmlFor="mail-to" className="block text-sm font-medium">To</label><input id="mail-to" type="email" required value={compose.to} onChange={(e) => setCompose({ ...compose, to: e.target.value })} className={`${fieldClass} mt-1`} placeholder="name@example.com" /></div>
             <div><label htmlFor="mail-subject" className="block text-sm font-medium">Subject</label><input id="mail-subject" required value={compose.subject} onChange={(e) => setCompose({ ...compose, subject: e.target.value })} className={`${fieldClass} mt-1`} /></div>
@@ -102,7 +109,7 @@ export function EmailPage() {
           <h2 className="break-words text-xl font-semibold text-navy">{current.subject || "(No subject)"}</h2>
           <div className="mt-5 flex items-start gap-3 border-b border-border pb-5"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted font-semibold text-navy">{current.sender.slice(0, 1)}</span><div className="min-w-0"><p className="text-sm font-semibold">{current.sender}</p><p className="break-all text-xs text-muted-foreground">{current.from}</p><p className="mt-1 break-all text-xs text-muted-foreground">To: {current.to}</p><time className="text-xs text-muted-foreground">{new Date(current.date).toLocaleString("en-GB", { timeZone: "Asia/Kuala_Lumpur" })} MYT</time></div></div>
           <p className="whitespace-pre-wrap break-words py-7 text-sm leading-7">{current.body}</p>
-          {current.folder !== "trash" && <Button variant="outline" onClick={() => startCompose({ to: current.from === STUDENT_EMAIL ? current.to : current.from, subject: current.subject.startsWith("Re:") ? current.subject : `Re: ${current.subject}`, body: "" })}><Reply />Reply</Button>}
+          {current.folder !== "trash" && <Button variant="outline" onClick={() => startCompose({ to: current.from === owner.email ? current.to : current.from, subject: current.subject.startsWith("Re:") ? current.subject : `Re: ${current.subject}`, body: "" })}><Reply />Reply</Button>}
         </article> : <>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl uppercase text-navy">{folder}</h2><div className="relative w-full sm:w-72"><Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" /><input aria-label="Search mail" placeholder="Search mail" value={query} onChange={(e) => setQuery(e.target.value)} className={`${fieldClass} pl-9`} /></div></div>
           {!ready ? <p className="py-10 text-sm text-muted-foreground">Loading mail…</p> : visible.length === 0 ? <div className="py-16 text-center text-muted-foreground"><Inbox className="mx-auto mb-3 size-8" /><p className="text-sm">{query ? "No messages match your search." : "No messages in this folder."}</p></div> : <ul className="divide-y divide-border border-y border-border">

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { StudyRoomsPage } from "@/portal/StudyRoomsPage";
 
-export const Route = createFileRoute("/study-rooms")({
+export const Route = createFileRoute("/_authenticated/study-rooms")({
   head: () => ({
     meta: [
       { title: "Study Rooms — My Kestrel" },

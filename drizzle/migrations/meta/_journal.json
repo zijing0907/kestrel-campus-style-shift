@@ -29,6 +29,27 @@
       "when": 1796285503757,
       "tag": "0003_index_library_history_lookups",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796471241854,
+      "tag": "0004_fix_hold_handoff_and_loan_collection",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796471546457,
+      "tag": "0005_portal_roles_profiles_and_student_ids",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796472605620,
+      "tag": "0006_lock_down_table_privileges",
+      "breakpoints": true
     }
   ]
 }

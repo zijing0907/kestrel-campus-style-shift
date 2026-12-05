@@ -1,13 +1,5 @@
 import type { IconName } from './Icon';
 
-export type Student = {
-  name: string;
-  initials: string;
-  id: string;
-  programme: string;
-  year: string;
-};
-
 export type Balance = {
   id: 'meal' | 'print' | 'parking' | 'tuition';
   label: string;

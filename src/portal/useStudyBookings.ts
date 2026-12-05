@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAccount } from "@/hooks/use-account";
+import { isLegacyOwner, portalId } from "@/lib/account";
+import { readUserItem, writeUserItem } from "@/lib/user-storage";
 import { campusNow } from "./timetable";
 import {
   STUDY_BOOKINGS_STORAGE,
@@ -6,6 +9,7 @@ import {
   canCheckIn,
   createDemoBookings,
   formatDateKey,
+  type Booker,
   type StudyBooking,
 } from "./studyRooms";
 
@@ -27,13 +31,24 @@ function isValidBooking(item: unknown): item is StudyBooking {
   );
 }
 
+/** The signed-in person as a room booker; the email always comes from their profile. */
+export function useBooker(): Booker {
+  const account = useAccount();
+  const id = portalId(account);
+  return useMemo(() => ({ id, name: account.fullName, email: account.email }), [id, account.fullName, account.email]);
+}
+
 export function useStudyBookings() {
+  const account = useAccount();
+  const { userId } = account;
+  const legacyOwner = isLegacyOwner(account);
+  const booker = useBooker();
   const [bookings, setBookings] = useState<StudyBooking[]>([]);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STUDY_BOOKINGS_STORAGE);
+      const raw = readUserItem(localStorage, userId, STUDY_BOOKINGS_STORAGE, legacyOwner);
       if (raw !== null) {
         const parsed: unknown = JSON.parse(raw);
         if (Array.isArray(parsed)) {
@@ -47,18 +62,19 @@ export function useStudyBookings() {
     } catch {
       // Fallback to demo bookings if localStorage is unavailable or corrupt.
     }
-    setBookings(createDemoBookings(campusNow()));
+    setBookings(createDemoBookings(campusNow(), booker));
     setReady(true);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, legacyOwner]);
 
   useEffect(() => {
     if (!ready) return;
     try {
-      localStorage.setItem(STUDY_BOOKINGS_STORAGE, JSON.stringify(bookings));
+      writeUserItem(localStorage, userId, STUDY_BOOKINGS_STORAGE, JSON.stringify(bookings));
     } catch {
       // Ignore storage quota errors in private browsing.
     }
-  }, [bookings, ready]);
+  }, [bookings, ready, userId]);
 
   const addBooking = useCallback((booking: StudyBooking) => {
     setBookings((prev) =>

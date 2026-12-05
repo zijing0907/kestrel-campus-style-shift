@@ -1,24 +1,39 @@
-import { useEffect, useState } from "react";
-import { CLUB_STORAGE, COMMITTEE_MESSAGES, INITIAL_CLUBS_STATE, type ClubsState } from "./clubs";
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useAccount } from "@/hooks/use-account";
+import { isLegacyOwner } from "@/lib/account";
+import { readUserItem, writeUserItem } from "@/lib/user-storage";
+import { CLUB_STORAGE, INITIAL_CLUBS_STATE, restoreClubsState, type ClubMember, type ClubsState } from "./clubs";
 
+/** The signed-in account's club activity, saved in this browser for that account only. */
 export function useClubs() {
-  const [state, setState] = useState<ClubsState>(INITIAL_CLUBS_STATE);
+  const account = useAccount();
+  const { userId, fullName, studentId } = account;
+  const legacyOwner = isLegacyOwner(account);
+  const me = useMemo<ClubMember>(() => ({ id: userId, name: fullName, studentId }), [userId, fullName, studentId]);
+  const [saved, setSaved] = useState<ClubsState>(INITIAL_CLUBS_STATE);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(CLUB_STORAGE);
+      const raw = readUserItem(localStorage, userId, CLUB_STORAGE, legacyOwner);
       if (raw) {
-        const saved = JSON.parse(raw) as ClubsState;
-        if (Array.isArray(saved.joined) && saved.joined.every((id) => typeof id === "string") && Array.isArray(saved.registrations) && saved.registrations.every((id) => typeof id === "string") && Array.isArray(saved.messages) && saved.messages.every((m) => m && typeof m.id === "string" && typeof m.clubId === "string" && typeof m.text === "string" && typeof m.author === "string" && typeof m.role === "string" && typeof m.date === "string" && (m.channel === undefined || m.channel === "members" || m.channel === "committee") && (m.pinned === undefined || typeof m.pinned === "boolean") && (m.removed === undefined || (m.removed && typeof m.removed.by === "string" && typeof m.removed.date === "string")))) setState({ ...saved, lockedChannels: Array.isArray(saved.lockedChannels) ? saved.lockedChannels.filter((key) => typeof key === "string") : [], messages: [...saved.messages, ...COMMITTEE_MESSAGES.filter((seed) => !saved.messages.some((m) => m.id === seed.id))] });
+        const restored = restoreClubsState(JSON.parse(raw));
+        if (restored) setSaved(restored);
       }
     } catch { setError("Saved club activity could not be opened. Sample activity is shown."); }
     setReady(true);
-  }, []);
+  }, [userId, legacyOwner]);
   useEffect(() => {
     if (!ready) return;
-    try { localStorage.setItem(CLUB_STORAGE, JSON.stringify(state)); }
+    try { writeUserItem(localStorage, userId, CLUB_STORAGE, JSON.stringify({ ...saved, me: undefined })); }
     catch { setError("This browser cannot save your changes. They may be lost after refresh."); }
-  }, [state, ready]);
+  }, [saved, ready, userId]);
+  // Who is acting always comes from the signed-in account, never from saved data.
+  const state = useMemo<ClubsState>(() => ({ ...saved, me }), [saved, me]);
+  const setState: Dispatch<SetStateAction<ClubsState>> = (update) =>
+    setSaved((current) => {
+      const next = typeof update === "function" ? update({ ...current, me }) : update;
+      return { ...next, me };
+    });
   return { state, setState, ready, error };
 }

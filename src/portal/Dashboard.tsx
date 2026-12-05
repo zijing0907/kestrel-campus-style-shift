@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Calculator, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleUserRound, Grid3x3, Home, Inbox,
-  MessageCircle, MessageSquare, Pencil, Search, Star, Eye, EyeOff, Video, X, Plus, Settings, CalendarPlus,
+  MessageCircle, MessageSquare, Pencil, Search, Star, Eye, EyeOff, Video, X, Plus, CalendarPlus,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import banner from "@/assets/campus_banner.jpg.asset.json";
+import banner from "@/assets/campus_banner.jpg";
 import { api } from "./api";
 import { campusNow } from "./timetable";
 import { ACADEMIC, DEFAULT_FAVOURITES, DEFAULT_MENU } from "./mock";
@@ -14,7 +14,9 @@ import type { Course, DayEvent, Shortcut } from "./types";
 import { summarizeEnrolledCourses } from "./gpa";
 import { useClubs } from "./useClubs";
 import { myEventsOn } from "./clubs";
-import { ITEMS, refreshSampleText, unreadCount, type Item, type Kind } from "./coursework";
+import { courseworkItems, refreshSampleText, unreadCount, type Item, type Kind } from "./coursework";
+import { useAccount, useUserStored } from "@/hooks/use-account";
+import { givenName, portalId, portalIdLabel, studyLine } from "@/lib/account";
 import { CourseworkPanel } from "./CourseworkPanel";
 
 type Res<T> = { status: "loading" } | { status: "error" } | { status: "ready"; data: T };
@@ -33,18 +35,6 @@ function useResource<T>(load: (attempt: number) => Promise<T>, deps: unknown[] =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, ...deps]);
   return { state, retry: useCallback(() => setAttempt((a) => a + 1), []) };
-}
-
-function useStored<T>(key: string, initial: T, restore?: (saved: T) => T) {
-  const [value, setValue] = useState<T>(initial);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    try { const raw = localStorage.getItem(key); if (raw) { const saved = JSON.parse(raw) as T; setValue(restore ? restore(saved) : saved); } } catch { /* ignore */ }
-    setReady(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  useEffect(() => { if (ready) try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ } }, [key, value, ready]);
-  return [value, setValue] as const;
 }
 
 function useNow() {
@@ -97,23 +87,16 @@ function StateBlock({ state, retry, empty, children }: { state: Res<unknown>; re
 }
 
 function ProfileColumn() {
-  const student = useResource((a) => api.student(a));
+  const account = useAccount();
   const balances = useResource((a) => api.balances(a));
   const academic = useResource((a) => api.academic(a));
   return (
     <div className="space-y-4">
-      <StateBlock state={student.state} retry={student.retry}>
-        {student.state.status === "ready" && (
-          <div className="flex items-start justify-between border-b border-border pb-3">
-            <div>
-              <p className="text-xs font-semibold">{student.state.data.name}</p>
-              <p className="text-sm">{student.state.data.id}</p>
-              <p className="text-xs text-muted-foreground">{student.state.data.programme}, {student.state.data.year}</p>
-            </div>
-            <Settings className="size-4 text-brand" aria-label="Profile settings" />
-          </div>
-        )}
-      </StateBlock>
+      <div className="border-b border-border pb-3" data-testid="dashboard-profile">
+        <p className="text-xs font-semibold">{account.fullName}</p>
+        <p className="text-sm"><span className="sr-only">{portalIdLabel(account)}: </span>{portalId(account)}</p>
+        <p className="text-xs text-muted-foreground">{studyLine(account)}</p>
+      </div>
       <Fold title="Balances">
         <StateBlock state={balances.state} retry={balances.retry} empty={balances.state.status === "ready" && balances.state.data.length === 0}>
           {balances.state.status === "ready" && (
@@ -136,7 +119,7 @@ function ProfileColumn() {
             <div className="space-y-3 text-xs">
               <a href="https://example.com/kestrel/degree" className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-muted-foreground">DegreePath <ChevronRight className="size-3" /></a>
               <dl className="space-y-2.5">
-                {[["Overall GPA", academic.state.data.gpa.toFixed(2)], ["Credits", `${academic.state.data.creditsEarned} / ${academic.state.data.creditsRequired}`], ["Program:", academic.state.data.programme], ["Minor:", academic.state.data.minor], ["Standing:", academic.state.data.standing]].map(([k, v]) => (
+                {[["Overall GPA", academic.state.data.gpa.toFixed(2)], ["Credits", `${academic.state.data.creditsEarned} / ${academic.state.data.creditsRequired}`], ["Program:", account.programme ?? academic.state.data.programme], ["Minor:", academic.state.data.minor], ["Standing:", academic.state.data.standing]].map(([k, v]) => (
                   <div key={k} className="flex justify-between gap-3"><dt>{k}</dt><dd className="text-right font-semibold">{v}</dd></div>
                 ))}
               </dl>
@@ -188,7 +171,7 @@ function Tile({ s }: { s: Shortcut }) {
 }
 
 function MenuColumn({ catalogue }: { catalogue: ReturnType<typeof useResource<Shortcut[]>> }) {
-  const [menu, setMenu] = useStored<string[]>("kestrel-menu", DEFAULT_MENU);
+  const [menu, setMenu] = useUserStored<string[]>("menu", DEFAULT_MENU);
   const [editing, setEditing] = useState(false);
   const [undo, setUndo] = useState<{ id: string; index: number } | null>(null);
   const all = catalogue.state.status === "ready" ? catalogue.state.data : [];
@@ -240,13 +223,15 @@ function MenuColumn({ catalogue }: { catalogue: ReturnType<typeof useResource<Sh
 
 function Glance() {
   const inbox = useResource((a) => api.inbox(a));
-  const [items, setItems] = useStored<Item[]>("kestrel-coursework-uecs", ITEMS, refreshSampleText);
+  const account = useAccount();
+  const samples = useMemo(() => courseworkItems(givenName(account.fullName)), [account.fullName]);
+  const [items, setItems] = useUserStored<Item[]>("coursework-uecs", samples, (saved) => refreshSampleText(saved, samples));
   const [panel, setPanel] = useState<Kind | null>(null);
   const empty = inbox.state.status === "ready" && inbox.state.data.inbox + inbox.state.data.announcements + inbox.state.data.discussions === 0;
   const shown = empty ? [] : items;
   return (
     <section>
-      <Heading action={<button className="text-xs text-muted-foreground underline" onClick={() => setItems(() => ITEMS)}>Reset</button>}>Coursework at a glance</Heading>
+      <Heading action={<button className="text-xs text-muted-foreground underline" onClick={() => setItems(() => samples)}>Reset</button>}>Coursework at a glance</Heading>
       <StateBlock state={inbox.state} retry={inbox.retry}>
         <div className="grid grid-cols-3 pt-4 text-center text-[10px]">
           {(["inbox", "announcements", "discussions"] as const).map((k) => (
@@ -326,7 +311,7 @@ function MyDay() {
 function Courses() {
   const courses = useResource((a) => api.courses(a));
   const academic = useResource((a) => api.academic(a));
-  const [favs, setFavs] = useStored<string[]>("kestrel-favs", DEFAULT_FAVOURITES);
+  const [favs, setFavs] = useUserStored<string[]>("favs", DEFAULT_FAVOURITES);
   const [grades, setGrades] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const allCourses: Course[] = courses.state.status === "ready" ? courses.state.data : [];
@@ -458,7 +443,7 @@ export function Dashboard() {
       </header>
 
       <div className="relative h-28 overflow-hidden lg:h-36">
-        <img src={banner.url} alt="Kestrel Bay campus at dusk" fetchPriority="high" className="absolute inset-0 size-full object-cover" />
+        <img src={banner} alt="Kestrel Bay campus at dusk" fetchPriority="high" className="absolute inset-0 size-full object-cover" />
         <div className="absolute inset-0" style={{ background: "var(--banner-overlay)" }} />
         <div className="relative grid h-full place-items-center">
           <p className="font-display font-bold leading-none text-navy-foreground"><span className="block text-sm tracking-widest">MY</span><span className="text-5xl tracking-tight lg:text-6xl">KESTREL</span></p>

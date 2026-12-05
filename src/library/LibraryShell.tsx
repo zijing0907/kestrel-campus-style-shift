@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, ChevronRight, LogOut, RotateCcw } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { Link } from "@tanstack/react-router";
+import { BookOpen, ChevronRight, ClipboardCheck, RotateCcw, ShieldAlert } from "lucide-react";
+import { canUseLibraryCounter, hasRole } from "@/lib/account";
 import { Button } from "@/components/ui/button";
 import type { CopyStatus, LibrarySession } from "./types";
 
@@ -59,17 +58,6 @@ export function AccountBadge({ status }: { status: "Active" | "Blocked" }) {
   );
 }
 
-export function useLibrarySignOut() {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  return async () => {
-    await queryClient.cancelQueries();
-    queryClient.clear();
-    await supabase.auth.signOut();
-    navigate({ to: "/auth", replace: true });
-  };
-}
-
 export type LibraryNavItem = { id: string; label: string; icon: ReactNode };
 
 export function LibraryShell({
@@ -85,8 +73,9 @@ export function LibraryShell({
   onSelect: (id: string) => void;
   children: ReactNode;
 }) {
-  const signOut = useLibrarySignOut();
-  const home = session.role === "student" ? "/library" : "/library-counter";
+  const student = hasRole(session.roles, "student");
+  const counter = canUseLibraryCounter(session.roles);
+  const home = student ? "/library" : "/library-counter";
   return (
     <div className="min-h-screen bg-secondary/45">
       <header className="border-b bg-background">
@@ -104,16 +93,21 @@ export function LibraryShell({
               </span>
             </span>
           </Link>
-          <div className="ml-auto flex items-center gap-2 sm:gap-4">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium">{session.profile.fullName}</p>
-              <p className="text-xs text-muted-foreground">
-                {session.profile.studentId ?? session.profile.staffId ?? session.role}
-              </p>
-            </div>
-            <Button variant="ghost" size="sm" onClick={signOut}>
-              <LogOut /> <span className="hidden sm:inline">Sign out</span>
-            </Button>
+          <div className="ml-auto flex items-center gap-2">
+            {student && counter && (
+              <>
+                <Button asChild variant="ghost" size="sm">
+                  <Link to="/library">
+                    <BookOpen /> <span className="hidden sm:inline">My library</span>
+                  </Link>
+                </Button>
+                <Button asChild variant="ghost" size="sm">
+                  <Link to="/library-counter">
+                    <ClipboardCheck /> <span className="hidden sm:inline">Counter</span>
+                  </Link>
+                </Button>
+              </>
+            )}
           </div>
         </div>
         <div className="border-t">
@@ -153,6 +147,22 @@ export function LibraryLoading() {
       <div className="text-center">
         <BookOpen className="mx-auto size-8 animate-pulse text-navy" />
         <p className="mt-3 text-sm text-muted-foreground">Opening your library…</p>
+      </div>
+    </div>
+  );
+}
+
+/** Shown to signed-in people whose roles give them no library tools on this page. */
+export function LibraryNoAccess({ title, detail }: { title: string; detail: string }) {
+  return (
+    <div className="grid min-h-[70vh] place-items-center bg-secondary/45 px-4">
+      <div className="max-w-sm rounded-xl border bg-card p-6 text-center">
+        <ShieldAlert className="mx-auto size-8 text-navy" />
+        <p className="mt-3 font-display text-2xl uppercase text-navy">{title}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{detail}</p>
+        <Button asChild className="mt-5" variant="outline">
+          <Link to="/">Back to dashboard</Link>
+        </Button>
       </div>
     </div>
   );

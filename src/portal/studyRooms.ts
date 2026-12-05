@@ -1,4 +1,3 @@
-import { STUDENT } from "./mock";
 
 export type RoomKind = "group" | "pod";
 
@@ -44,9 +43,10 @@ export type StudyBooking = {
   hidden?: boolean;
 };
 
-export const STUDY_BOOKINGS_STORAGE = "kestrel-study-bookings";
+export const STUDY_BOOKINGS_STORAGE = "study-bookings";
 export const ADVANCE_BOOKING_DAYS = 7;
-export const DEFAULT_STUDENT_EMAIL = "chewzijing@1utar.my";
+/** The signed-in person making a booking: their Student ID (or Staff ID), name and profile email. */
+export type Booker = { id: string; name: string; email: string };
 
 export const ONE_HOUR_SLOTS: TimeSlot[] = [
   { id: "08:00-09:00", start: "08:00", end: "09:00", label: "08:00 – 09:00", durationMinutes: 60 },
@@ -168,7 +168,8 @@ export const STUDY_ROOMS: StudyRoom[] = [
 
 const UTAR_NUMERIC_ID = /^\d{7}$/;
 const UTAR_FACULTY_ID = /^\d{2}[A-Z]{3}\d{5}$/;
-const UTAR_EMAIL = /^[^\s@]+@(1utar\.my|utar\.edu\.my)$/i;
+// Campus addresses: Kestrel accounts (@kestrel.edu.my) and the UTAR student and staff domains.
+const UTAR_EMAIL = /^[^\s@]+@(kestrel\.edu\.my|1utar\.my|utar\.edu\.my)$/i;
 
 export function normalizeStudentId(raw: string): string {
   return raw.trim().toUpperCase();
@@ -375,7 +376,8 @@ export function validateBookingInput(params: {
   today: Date;
   /** Current campus time, used to refuse slots that have already started. Defaults to `today`. */
   now?: Date;
-  bookerId?: string;
+  /** Student ID (or Staff ID) of the signed-in person making the booking. */
+  bookerId: string;
 }): BookingValidation {
   const {
     room,
@@ -386,14 +388,14 @@ export function validateBookingInput(params: {
     existingBookings,
     today,
     now = today,
-    bookerId = STUDENT.id,
+    bookerId,
   } = params;
 
   const cleanEmail = bookerEmail.trim().toLowerCase();
   if (!isValidUtarEmail(cleanEmail)) {
     return {
       ok: false,
-      error: "Booking must use a valid UTAR email address (@1utar.my or @utar.edu.my).",
+      error: "Booking must use a valid campus email address (@kestrel.edu.my, @1utar.my or @utar.edu.my).",
       invalidPartnerIndices: [],
     };
   }
@@ -523,7 +525,8 @@ export function validateBookingInput(params: {
   };
 }
 
-export function createDemoBookings(now: Date): StudyBooking[] {
+/** Fresh sample bookings for one account. */
+export function createDemoBookings(now: Date, booker: Booker): StudyBooking[] {
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   const dayAfter = (offset: number) => {
@@ -548,9 +551,9 @@ export function createDemoBookings(now: Date): StudyBooking[] {
       date: formatDateKey(groupDate),
       slotId: groupSlot.id,
       durationMinutes: 60,
-      bookedBy: STUDENT.id,
-      bookerName: STUDENT.name,
-      bookerEmail: DEFAULT_STUDENT_EMAIL,
+      bookedBy: booker.id,
+      bookerName: booker.name,
+      bookerEmail: booker.email,
       partners: [
         { name: "Tan Wei Ming", studentId: "24UEB01924" },
         { name: "Lim Jia Yi", studentId: "2403812" },
@@ -563,9 +566,9 @@ export function createDemoBookings(now: Date): StudyBooking[] {
       date: formatDateKey(podDate),
       slotId: podSlot.id,
       durationMinutes: 60,
-      bookedBy: STUDENT.id,
-      bookerName: STUDENT.name,
-      bookerEmail: DEFAULT_STUDENT_EMAIL,
+      bookedBy: booker.id,
+      bookerName: booker.name,
+      bookerEmail: booker.email,
       partners: [],
       status: "upcoming",
     },

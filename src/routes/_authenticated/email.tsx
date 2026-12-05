@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EmailPage } from "@/portal/EmailPage";
 
-export const Route = createFileRoute("/email")({
+export const Route = createFileRoute("/_authenticated/email")({
   head: () => ({ meta: [
     { title: "Student Email — My Kestrel" },
     { name: "description", content: "Your simulated student mailbox at My Kestrel." },

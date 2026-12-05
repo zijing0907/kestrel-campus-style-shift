@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { SESSIONS, attendanceSummary, type AttendanceRecord } from "@/portal/timetable";
-import { STUDENT, scheduleFor } from "@/portal/mock";
+import { scheduleFor } from "@/portal/mock";
+import * as mock from "@/portal/mock";
 import { DEMO_ATTENDANCE } from "@/portal/attendanceDemo";
 import { useAttendance } from "@/portal/useAttendance";
 import { renderHook } from "@testing-library/react";
 describe("supplied timetable", () => {
-  it("uses the supplied student identity", () =>
-    expect(STUDENT).toMatchObject({ name: "Chew Zi Jing", id: "24UEB01176" }));
+  it("holds no hard-coded student; identity comes from the signed-in account", () =>
+    expect(mock).not.toHaveProperty("STUDENT"));
   it.each([
     ["mon-web", 1, "UECS2194", "09:00", "11:00", "KB207", "Lecture", 1],
     ["mon-project", 1, "UECS2033", "13:00", "15:00", "KB213", "Lecture", 1],

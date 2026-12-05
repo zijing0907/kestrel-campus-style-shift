@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { COURSES } from "@/portal/mock";
 import { ASSIGNMENTS, LECTURES } from "@/portal/assignments";
-import { ITEMS } from "@/portal/coursework";
+import { courseworkItems } from "@/portal/coursework";
+
+const ITEMS = courseworkItems("Zi Jing");
 
 describe("user-provided course catalogue", () => {
   it.each([

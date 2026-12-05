@@ -30,6 +30,7 @@ import {
   payLibraryFines,
   updateLibraryProfile,
 } from "./library.functions";
+import { canUseLibraryCounter, hasRole, roleSummary } from "@/lib/account";
 import { isDueSoon, reservationBlockReason } from "./rules";
 import type { LibraryBook, LibraryLoan, LibrarySession, StudentLibraryData } from "./types";
 import {
@@ -38,6 +39,7 @@ import {
   EmptyLibrary,
   LibraryError,
   LibraryLoading,
+  LibraryNoAccess,
   LibraryShell,
   formatDate,
   formatDateTime,
@@ -60,7 +62,15 @@ export function StudentLibraryPage() {
   if (sessionQuery.isLoading) return <LibraryLoading />;
   if (sessionQuery.isError || !sessionQuery.data)
     return <LibraryError retry={() => sessionQuery.refetch()} />;
-  if (sessionQuery.data.role !== "student") return <Navigate to="/library-counter" replace />;
+  if (!hasRole(sessionQuery.data.roles, "student")) {
+    if (canUseLibraryCounter(sessionQuery.data.roles)) return <Navigate to="/library-counter" replace />;
+    return (
+      <LibraryNoAccess
+        title="No library account"
+        detail="Borrowing and reservations are for student accounts. Your account has no library tools."
+      />
+    );
+  }
   return <StudentLibrary session={sessionQuery.data} />;
 }
 
@@ -711,7 +721,7 @@ function Profile({ data }: { data: StudentLibraryData }) {
       <SectionTitle
         eyebrow="Personal details"
         title="Your profile"
-        detail="Your Student ID and account role are fixed. Contact library staff if they need correcting."
+        detail="You can change your full name. Your Student ID and roles are fixed; contact an administrator if they need correcting."
       />
       <div className="max-w-2xl rounded-xl border bg-card p-6 shadow-none">
         <div className="grid gap-5 sm:grid-cols-2">
@@ -733,8 +743,8 @@ function Profile({ data }: { data: StudentLibraryData }) {
             <Input value={data.profile.studentId ?? ""} disabled />
           </div>
           <div className="space-y-2">
-            <Label>Account role</Label>
-            <Input value="Student" disabled />
+            <Label>Account roles</Label>
+            <Input value={roleSummary(data.roles)} disabled />
           </div>
         </div>
         <Button
